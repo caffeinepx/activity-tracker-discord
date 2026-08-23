@@ -30,7 +30,6 @@
     border-radius: 8px;
     z-index: 9999999;
     cursor: pointer;
-    box-shadow: var(--elevation-high);
 }
 
 .stalker-dom-btn svg {
@@ -179,7 +178,6 @@
     object-fit: cover;
     flex-shrink: 0;
     background: var(--background-tertiary, #2b2d31);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 .stalker-insights-avatar--fallback {
@@ -189,7 +187,7 @@
     font-weight: 700;
     font-size: 16px;
     color: #fff;
-    background: linear-gradient(135deg, var(--brand-500, #5865f2) 0%, #7c3aed 100%);
+    background: var(--brand-500, #5865f2);
 }
 
 .stalker-insights-head__meta {
@@ -327,7 +325,6 @@
     border-radius: 50%;
     background: #5865f2;
     border: 2px solid #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
     cursor: pointer;
 }
 
@@ -337,7 +334,6 @@
     border-radius: 50%;
     background: #5865f2;
     border: 2px solid #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
     cursor: pointer;
 }
 
@@ -462,7 +458,6 @@
     left: 0;
     z-index: 5;
     background: #1a1b1e;
-    box-shadow: 6px 0 10px rgba(0, 0, 0, 0.35);
 }
 
 .stalker-timeline-hours__rail {
@@ -507,7 +502,6 @@
     left: 0;
     z-index: 4;
     background: #1a1b1e;
-    box-shadow: 6px 0 10px rgba(0, 0, 0, 0.35);
     align-self: stretch;
 }
 
@@ -540,11 +534,9 @@
     min-width: 2px;
     opacity: 0.95;
     cursor: default;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 
 .stalker-timeline-seg:hover {
-    filter: brightness(1.12);
     z-index: 2;
 }
 
@@ -829,7 +821,6 @@
     border-radius: 12px;
     background: #111214;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
     /* above islands — shell/header must also allow overflow */
     z-index: 10000;
     display: flex;
@@ -887,7 +878,6 @@
 
 .stalker-ss-avatar--blackout {
     background: #000 !important;
-    box-shadow: none !important;
     border: none !important;
     color: transparent !important;
     overflow: hidden;
@@ -904,7 +894,6 @@
     user-select: none !important;
     pointer-events: none;
     border: none !important;
-    box-shadow: none !important;
     outline: none !important;
 }
 
@@ -928,7 +917,6 @@
     background: #000 !important;
     background-color: #000 !important;
     border: none !important;
-    filter: none !important;
     opacity: 1 !important;
 }
 
@@ -954,6 +942,7 @@
 
 /* History modal only — do NOT apply to settings (shared class broke settings before) */
 .stalker-history-root {
+    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
     width: 980px !important;
     max-width: 980px !important;
     height: 700px !important;
@@ -961,7 +950,6 @@
     min-width: 980px !important;
     min-height: 700px !important;
     background: transparent !important;
-    box-shadow: none !important;
     overflow: visible !important;
 }
 
@@ -989,7 +977,6 @@
     max-height: 640px !important;
     min-height: 640px !important;
     background: transparent !important;
-    box-shadow: none !important;
     overflow: visible !important;
 }
 
@@ -1011,6 +998,7 @@
 
 /* Outer shared backdrop — dark mica / acrylic stage behind islands */
 .stalker-islands-shell {
+    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
     display: flex !important;
     flex-direction: column !important;
     /* space BETWEEN islands */
@@ -1023,26 +1011,11 @@
     padding: 20px !important;
     box-sizing: border-box !important;
     border-radius: 28px;
-    /* frosted dark acrylic */
-    background:
-        linear-gradient(
-            165deg,
-            rgba(48, 49, 54, 0.55) 0%,
-            rgba(24, 25, 28, 0.75) 45%,
-            rgba(18, 19, 22, 0.82) 100%
-        );
-    backdrop-filter: blur(28px) saturate(160%);
-    -webkit-backdrop-filter: blur(28px) saturate(160%);
-    /* glass rim: outer glow + inner highlight */
+    /* outer shell — 0.5 alpha, no blur */
+    background: color-mix(in srgb, var(--background-secondary, #2b2d31) 50%, transparent);
     border: 1.5px solid rgba(255, 255, 255, 0.16);
     outline: 1px solid rgba(255, 255, 255, 0.06);
     outline-offset: -3px;
-    box-shadow:
-        0 0 0 1px rgba(0, 0, 0, 0.45),
-        0 20px 50px rgba(0, 0, 0, 0.55),
-        inset 0 1px 0 rgba(255, 255, 255, 0.14),
-        inset 0 -1px 0 rgba(0, 0, 0, 0.3),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.04);
     /* visible so screenshot mode menu can open over islands */
     overflow: visible;
     isolation: isolate;
@@ -1064,14 +1037,10 @@
     gap: 14px !important;
 }
 
-/* Individual floating islands — sit above the acrylic shell */
+/* Individual floating islands — 0.75 alpha, no blur */
 .stalker-island {
     border-radius: 20px;
-    background: var(--background-secondary, #2b2d31);
-    box-shadow:
-        0 10px 28px rgba(0, 0, 0, 0.45),
-        0 2px 8px rgba(0, 0, 0, 0.28),
-        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--background-secondary, #2b2d31) 75%, transparent);
     border: 1px solid rgba(255, 255, 255, 0.07);
     box-sizing: border-box;
     position: relative;
@@ -1113,7 +1082,7 @@
     overflow-x: visible !important;
     overflow-y: hidden !important;
     min-height: 0;
-    background: var(--background-secondary-alt, #232428);
+    background: color-mix(in srgb, var(--background-secondary-alt, #232428) 75%, transparent);
 }
 
 .stalker-island--main {
@@ -1125,7 +1094,7 @@
     padding: 14px 16px 16px;
     gap: 12px;
     overflow: hidden;
-    background: var(--background-primary, #1e1f22);
+    background: color-mix(in srgb, var(--background-primary, #1e1f22) 75%, transparent);
     z-index: 1;
 }
 
@@ -1136,7 +1105,7 @@
     flex-direction: column;
     padding: 0;
     overflow: hidden;
-    background: var(--background-primary, #1e1f22);
+    background: color-mix(in srgb, var(--background-primary, #1e1f22) 75%, transparent);
 }
 
 /* ── Settings content ───────────────────────────────────────────── */
@@ -1186,7 +1155,6 @@
     padding: 12px 14px;
     background: var(--background-secondary, #2b2d31);
     border: 1px solid rgba(255, 255, 255, 0.05);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1470,7 +1438,6 @@
 
 .stalker-user-filter__backdrop {
     position: fixed;
-    inset: 0;
     z-index: 9999;
 }
 
@@ -1487,7 +1454,6 @@
     border-radius: 12px;
     background: #111214;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
     z-index: 10000;
     display: flex;
     flex-direction: column;
@@ -1695,43 +1661,25 @@
     isolation: isolate;
 }
 
-/* Gradient border ring — same idea as Discord profile theme ring */
+/* Thin solid theme ring (no gradients / shadows) */
 .stalker-cosmetics-island__ring {
     position: absolute;
-    inset: -2px;
+    inset: -3px;
     border-radius: 16px;
-    padding: 2px;
-    background: transparent;
+    border: 3px solid var(--stalker-theme-primary, #5865f2);
     pointer-events: none;
     z-index: 0;
     opacity: 0;
-    transition: opacity 0.15s ease;
 }
 
 .stalker-cosmetics-island--themed .stalker-cosmetics-island__ring {
     opacity: 1;
-    background: var(--stalker-theme-border, linear-gradient(135deg, #5865f2, #eb459e));
-    -webkit-mask:
-        linear-gradient(#fff 0 0) content-box,
-        linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-        linear-gradient(#fff 0 0) content-box,
-        linear-gradient(#fff 0 0);
-    mask-composite: exclude;
 }
 
 .stalker-cosmetics-island--themed {
-    background:
-        linear-gradient(
-            165deg,
-            color-mix(in srgb, var(--stalker-theme-primary, #5865f2) 55%, #1e1f22) 0%,
-            color-mix(in srgb, var(--stalker-theme-secondary, #eb459e) 45%, #111214) 100%
-        );
+    /* User's Discord profile theme_colors (not plugin UI theme) */
+    background: var(--stalker-theme-gradient, transparent);
     border-color: transparent;
-    box-shadow:
-        0 0 0 1px color-mix(in srgb, var(--stalker-theme-primary, #5865f2) 35%, transparent),
-        0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .stalker-cosmetics-island__inner {
@@ -1759,21 +1707,13 @@
     display: block;
 }
 
-/* Soft shimmer for equipped profile effect */
+/* Equipped profile effect marker (no animated shimmer — cheaper paint) */
 .stalker-cosmetics-island__effect {
     position: absolute;
     inset: 0;
-    background:
-        radial-gradient(ellipse at 20% 30%, rgba(255, 255, 255, 0.35) 0%, transparent 45%),
-        radial-gradient(ellipse at 80% 70%, rgba(255, 220, 120, 0.25) 0%, transparent 50%);
-    animation: stalker-effect-shimmer 3.5s ease-in-out infinite;
     pointer-events: none;
-    mix-blend-mode: screen;
-}
-
-@keyframes stalker-effect-shimmer {
-    0%, 100% { opacity: 0.45; transform: scale(1); }
-    50% { opacity: 0.85; transform: scale(1.04); }
+    opacity: 0.35;
+    background: color-mix(in srgb, var(--stalker-theme-primary, #5865f2) 25%, transparent);
 }
 
 .stalker-cosmetics-island__avatar-wrap {
@@ -1797,7 +1737,6 @@
     background: var(--background-tertiary);
     object-fit: cover;
     display: block;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .stalker-cosmetics-island__avatar--fallback {
@@ -1894,25 +1833,14 @@
 }
 
 .stalker-profile-card--themed {
-    box-shadow:
-        0 0 0 4px transparent,
-        0 4px 18px rgba(0, 0, 0, 0.35);
+    /* theme chrome handled by __theme-ring */
 }
 
 .stalker-profile-card__theme-ring {
     position: absolute;
-    inset: -4px;
-    border-radius: 12px;
-    padding: 4px;
-    background: var(--stalker-theme-border, linear-gradient(135deg, #5865f2, #eb459e));
-    -webkit-mask:
-        linear-gradient(#fff 0 0) content-box,
-        linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-        linear-gradient(#fff 0 0) content-box,
-        linear-gradient(#fff 0 0);
-    mask-composite: exclude;
+    inset: -3px;
+    border-radius: 11px;
+    border: 3px solid var(--stalker-theme-primary, #5865f2);
     pointer-events: none;
     z-index: 5;
 }
@@ -1932,7 +1860,8 @@
 }
 
 .stalker-profile-card__profile-effects--changed {
-    box-shadow: inset 0 0 0 2px rgba(88, 101, 242, 0.75);
+    outline: 2px solid color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 75%, transparent);
+    outline-offset: -2px;
 }
 
 .stalker-profile-card__profile-effects-inner {
@@ -1957,11 +1886,7 @@
 .stalker-profile-card__effect-shimmer {
     position: absolute;
     inset: 0;
-    background:
-        radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.35) 0%, transparent 42%),
-        radial-gradient(ellipse at 70% 75%, rgba(255, 200, 80, 0.28) 0%, transparent 48%),
-        radial-gradient(ellipse at 50% 50%, rgba(120, 180, 255, 0.18) 0%, transparent 55%);
-    animation: stalker-effect-shimmer 3.5s ease-in-out infinite;
+    background: color-mix(in srgb, var(--stalker-theme-primary, #5865f2) 20%, transparent);
 }
 
 .stalker-profile-card__effect-badge {
@@ -1997,7 +1922,7 @@
 }
 
 .stalker-profile-card__effect-badge--changed {
-    outline: 2px solid #5865f2;
+    outline: 2px solid var(--at-brand, var(--brand-experiment, #5865f2));
 }
 
 .stalker-profile-card__effect-badge--none {
@@ -2025,7 +1950,7 @@
 }
 
 .stalker-profile-card__nameplate--changed {
-    outline: 2px solid #5865f2;
+    outline: 2px solid var(--at-brand, var(--brand-experiment, #5865f2));
 }
 
 .stalker-profile-card__nameplate-img {
@@ -2335,13 +2260,11 @@
     border-radius: 18px;
     background: var(--background-secondary, #2b2d31);
     border: 1px solid rgba(255, 255, 255, 0.04);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
 .stalker-log-entry:hover {
     border-color: rgba(88, 101, 242, 0.35);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
     transform: translateY(-1px);
 }
 
@@ -2371,7 +2294,6 @@
     border-radius: 50%;
     object-fit: cover;
     background: var(--background-tertiary);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
     flex-shrink: 0;
 }
 
@@ -2382,7 +2304,7 @@
     color: var(--text-normal);
     font-weight: 700;
     font-size: 14px;
-    background: linear-gradient(135deg, #5865f2 0%, #7c3aed 100%);
+    background: transparent;
     color: #fff;
 }
 
@@ -2405,12 +2327,10 @@
 
 .stalker-log-entry--suspicious {
     border-color: rgba(242, 63, 66, 0.45) !important;
-    box-shadow: 0 0 0 1px rgba(242, 63, 66, 0.12), 0 2px 8px rgba(242, 63, 66, 0.08);
 }
 
 .stalker-log-entry--suspicious:hover {
     border-color: rgba(242, 63, 66, 0.7) !important;
-    box-shadow: 0 4px 14px rgba(242, 63, 66, 0.15);
 }
 
 .stalker-invisible-badge {
@@ -2423,9 +2343,8 @@
     font-weight: 700;
     letter-spacing: 0.2px;
     text-transform: uppercase;
-    background: linear-gradient(135deg, #f23f43 0%, #a61c1f 100%);
+    background: transparent;
     color: #fff !important;
-    box-shadow: 0 2px 6px rgba(242, 63, 67, 0.35);
     border: 1px solid rgba(255, 255, 255, 0.12);
     cursor: help;
     white-space: nowrap;
@@ -2563,38 +2482,38 @@
 }
 
 .stalker-status-badge--online {
-    background: linear-gradient(135deg, #23a55a 0%, #1a8245 100%);
+    background: transparent;
     color: white !important;
 }
 
 .stalker-status-badge--idle {
-    background: linear-gradient(135deg, #f0b232 0%, #d8961b 100%);
+    background: transparent;
     color: #000000 !important;
 }
 
 .stalker-status-badge--dnd {
-    background: linear-gradient(135deg, #f23f43 0%, #c92c30 100%);
+    background: transparent;
     color: white !important;
 }
 
 .stalker-status-badge--offline,
 .stalker-status-badge--invisible {
-    background: linear-gradient(135deg, #80848e 0%, #63666e 100%);
+    background: transparent;
     color: white !important;
 }
 
 .stalker-status-badge--typing {
-    background: linear-gradient(135deg, #5865f2 0%, #4752c4 100%);
+    background: transparent;
     color: white !important;
 }
 
 .stalker-status-badge--message {
-    background: linear-gradient(135deg, #57f287 0%, #3bc467 100%);
+    background: transparent;
     color: #000000 !important;
 }
 
 .stalker-status-badge--activity {
-    background: linear-gradient(135deg, var(--background-modifier-accent) 0%, var(--background-tertiary) 100%);
+    background: transparent;
     border-color: var(--background-modifier-accent);
     color: var(--text-normal);
     display: inline-flex !important;
@@ -2604,22 +2523,21 @@
 }
 
 .stalker-status-badge--spotify {
-    background: linear-gradient(135deg, #1db954 0%, #179c45 100%);
+    background: transparent;
     color: #ffffff !important;
-    box-shadow: 0 2px 4px rgba(29, 185, 84, 0.2);
     border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .stalker-status-badge--ytmusic {
-    background: linear-gradient(135deg, #ff0000 0%, #cc0000 100%);
+    background: transparent;
     color: #ffffff !important;
-    box-shadow: 0 2px 4px rgba(255, 0, 0, 0.2);
     border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .stalker-status-badge--profile {
-    background: linear-gradient(135deg, #5865f2 0%, #7c3aed 100%);
-    color: white;
+    background: var(--at-brand) !important;
+    border-color: var(--at-brand) !important;
+    color: #fff !important;
 }
 
 .stalker-badge-duration {
@@ -2684,7 +2602,7 @@
     border-radius: 6px;
     /* room for the ongoing status dot under the badge */
     margin-bottom: 4px;
-    transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
 .stalker-device-badge svg {
@@ -2713,7 +2631,6 @@
 
 .stalker-device-badge--offline {
     opacity: 0.55;
-    filter: grayscale(0.35);
     margin-bottom: 0;
 }
 
@@ -2723,7 +2640,6 @@
 
 /* Stopped platform that was recently active — slightly dimmer, no under-dot */
 .stalker-device-badge--stopped {
-    filter: saturate(0.85);
     margin-bottom: 0;
 }
 
@@ -2936,7 +2852,7 @@
     align-items: center;
     justify-content: center;
     border-radius: 4px;
-    background: linear-gradient(135deg, #5865f2 0%, #7c3aed 100%);
+    background: transparent;
     color: #fff !important;
     font-weight: 800;
     line-height: 1;
@@ -3096,6 +3012,7 @@
 }
 
 .stalker-profile-tooltip {
+    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
     max-width: none !important;
     overflow: visible !important;
     padding: 16px 12px !important;
@@ -3132,7 +3049,6 @@
     border-radius: 8px;
     /* visible so the thicker theme ring / effect overlay aren't clipped */
     overflow: visible;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
 }
 
 .stalker-profile-card__label {
@@ -3187,7 +3103,6 @@
     padding: 6px 12px;
     border-radius: 8px;
     max-width: 200px;
-    box-shadow: var(--elevation-medium);
     font-size: 14px;
     z-index: 6;
     white-space: nowrap;
@@ -3237,7 +3152,6 @@
     font-size: 32px;
     font-weight: 600;
     color: var(--text-normal);
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
 }
 
 .stalker-profile-card__avatar--default {
@@ -3369,7 +3283,7 @@
 }
 
 .stalker-profile-card__connections--changed .stalker-profile-card__mutual-chip {
-    box-shadow: 0 0 0 2px #5865f2;
+    outline: 2px solid var(--at-brand, var(--brand-experiment, #5865f2));
 }
 
 .stalker-profile-card__connection-icon-img {
@@ -3621,7 +3535,6 @@
     border-radius: 12px;
     padding: 14px;
     border: 1px solid var(--background-modifier-accent);
-    box-shadow: var(--elevation-medium, 0 0 0 1px rgba(255, 255, 255, 0.04));
 }
 
 .stalker-overview-card-header {

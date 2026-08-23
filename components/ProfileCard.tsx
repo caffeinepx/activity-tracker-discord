@@ -424,7 +424,7 @@ export function ProfileCard({
             <div
                 className="stalker-profile-card__banner-section"
                 style={isChanged("banner") || isChanged("banner_color")
-                    ? { outline: "2px solid #5865f2" }
+                    ? { outline: "2px solid var(--at-brand, var(--brand-experiment, #5865f2))" }
                     : undefined}
             >
                 <SafeBanner
@@ -436,7 +436,7 @@ export function ProfileCard({
                 <div
                     className="stalker-profile-card__avatar-container"
                     style={isChanged("avatar") || isChanged("avatarDecoration")
-                        ? { outline: "2px solid #5865f2", borderRadius: "50%" }
+                        ? { outline: "2px solid var(--at-brand, var(--brand-experiment, #5865f2))", borderRadius: "50%" }
                         : undefined}
                 >
                     <SafeAvatar
@@ -456,7 +456,7 @@ export function ProfileCard({
                 {showCustomStatus && (
                     <div
                         className="stalker-profile-card__custom-status-bubble"
-                        style={isChanged("customStatus") ? { outline: "2px solid #5865f2" } : undefined}
+                        style={isChanged("customStatus") ? { outline: "2px solid var(--at-brand, var(--brand-experiment, #5865f2))" } : undefined}
                         title={
                             [
                                 snapshot.customStatusEmoji?.name ? `:${snapshot.customStatusEmoji.name}:` : "",
@@ -518,7 +518,7 @@ export function ProfileCard({
                         <div
                             className="stalker-profile-card__display-name"
                             style={isChanged("global_name") || isChanged("username") || isChanged("display_name")
-                                ? { backgroundColor: "rgba(88, 101, 242, 0.2)", borderRadius: "4px", padding: "2px 4px" }
+                                ? { backgroundColor: "color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 20%, transparent)", borderRadius: "4px", padding: "2px 4px" }
                                 : undefined}
                         >
                             {snapshot.global_name || snapshot.username || "Unknown"}
@@ -526,7 +526,7 @@ export function ProfileCard({
                                 <span
                                     className="stalker-profile-card__pronouns"
                                     style={isChanged("pronouns")
-                                        ? { backgroundColor: "rgba(88, 101, 242, 0.2)", borderRadius: "4px", padding: "2px" }
+                                        ? { backgroundColor: "color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 20%, transparent)", borderRadius: "4px", padding: "2px" }
                                         : undefined}
                                 >
                                     {" "}({snapshot.pronouns || "None"})
@@ -548,7 +548,7 @@ export function ProfileCard({
                         <div
                             className="stalker-profile-card__bio"
                             style={isChanged("bio")
-                                ? { backgroundColor: "rgba(88, 101, 242, 0.2)", borderRadius: "4px", padding: "4px" }
+                                ? { backgroundColor: "color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 20%, transparent)", borderRadius: "4px", padding: "4px" }
                                 : undefined}
                         >
                             {snapshot.bio
@@ -609,7 +609,7 @@ export function ProfileCard({
                         <div
                             className="stalker-profile-card__mutuals"
                             style={isChanged("mutual_friends_count") || isChanged("mutual_guilds") || isChanged("mutual_guilds_count")
-                                ? { outline: "2px solid #5865f2", borderRadius: 6, padding: 6 }
+                                ? { outline: "2px solid var(--at-brand, var(--brand-experiment, #5865f2))", borderRadius: 6, padding: 6 }
                                 : undefined}
                         >
                             <MutualChips

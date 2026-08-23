@@ -11,11 +11,12 @@ export type ScreenshotRedactMode = "redact" | "blur" | "blackout";
 
 /**
  * UI presentation mode:
- * - custom: Full custom island UI + plugin palette (default)
- * - customThemed: Same layout/chrome, colors follow Discord/client theme
+ * - customThemed: Island UI, colors follow Discord/client theme (default)
  * - native: Flat Discord-native modal (no custom islands/mica)
+ *
+ * Legacy "custom" (plugin palette) is migrated to customThemed.
  */
-export type UiMode = "custom" | "customThemed" | "native";
+export type UiMode = "customThemed" | "native";
 
 export const settings = definePluginSettings({
     whitelistedIds: {
@@ -39,18 +40,14 @@ export const settings = definePluginSettings({
         ]
     },
     uiMode: {
-        default: "custom" as UiMode,
+        default: "customThemed" as UiMode,
         type: OptionType.SELECT,
         description: "History / settings UI style",
         options: [
             {
-                label: "Full custom UI (plugin colors)",
-                value: "custom",
-                default: true,
-            },
-            {
                 label: "Custom UI + theme colors",
                 value: "customThemed",
+                default: true,
             },
             {
                 label: "Full theme compatibility (Discord-native UI)",
@@ -103,20 +100,23 @@ export function isDebugEnabled() {
 }
 
 export function getUiMode(): UiMode {
-    const mode = settings.store.uiMode as UiMode;
-    if (mode === "customThemed" || mode === "native" || mode === "custom") return mode;
-    return "custom";
+    const mode = settings.store.uiMode as string;
+    if (mode === "native") return "native";
+    // Migrate removed "custom" (plugin palette) → customThemed
+    if (mode === "custom") {
+        try { settings.store.uiMode = "customThemed"; } catch { /* ignore */ }
+    }
+    return "customThemed";
 }
 
 /** CSS class applied to history/settings modal roots */
 export function getUiModeClass(mode?: UiMode): string {
     switch (mode ?? getUiMode()) {
-        case "customThemed":
-            return "stalker-ui-custom-themed";
         case "native":
             return "stalker-ui-native";
+        case "customThemed":
         default:
-            return "stalker-ui-custom";
+            return "stalker-ui-custom-themed";
     }
 }
 

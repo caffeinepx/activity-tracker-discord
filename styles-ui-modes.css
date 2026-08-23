@@ -1,8 +1,7 @@
 /*
  * UI modes (plugin setting: uiMode)
  * ----------------------------------------------------------------
- * stalker-ui-custom          — default island/mica + plugin palette (base styles.css)
- * stalker-ui-custom-themed   — same layout, Discord/theme colors
+ * stalker-ui-custom-themed   — island UI + Discord/theme colors (default)
  * stalker-ui-native          — flat Discord modal, no custom islands
  */
 
@@ -62,39 +61,26 @@
 
 /* Acrylic shell tinted with theme surfaces instead of fixed dark grey */
 .stalker-ui-custom-themed .stalker-islands-shell {
-    background:
-        linear-gradient(
-            165deg,
-            color-mix(in srgb, var(--at-bg-secondary) 70%, transparent) 0%,
-            color-mix(in srgb, var(--at-bg-tertiary) 85%, transparent) 50%,
-            color-mix(in srgb, var(--at-bg-tertiary) 92%, transparent) 100%
-        ) !important;
+    /* outer shell 0.5 alpha */
+    background: color-mix(in srgb, var(--at-bg-secondary, var(--background-secondary)) 65%, transparent) !important;
     border-color: var(--at-border-strong) !important;
     outline-color: var(--at-border) !important;
-    box-shadow:
-        0 0 0 1px color-mix(in srgb, var(--at-bg-mod-selected) 80%, transparent),
-        0 20px 50px color-mix(in srgb, black 40%, transparent),
-        inset 0 1px 0 color-mix(in srgb, white 12%, transparent),
-        inset 0 -1px 0 color-mix(in srgb, black 20%, transparent) !important;
 }
 
 .stalker-ui-custom-themed .stalker-island {
-    background: var(--at-bg-secondary) !important;
+    /* inner islands 0.75 alpha */
+    background: color-mix(in srgb, var(--at-bg-secondary) 75%, transparent) !important;
     border-color: var(--at-border) !important;
-    box-shadow:
-        0 10px 28px color-mix(in srgb, black 25%, transparent),
-        0 2px 8px color-mix(in srgb, black 15%, transparent),
-        inset 0 1px 0 color-mix(in srgb, white 6%, transparent) !important;
     color: var(--at-text);
 }
 
 .stalker-ui-custom-themed .stalker-island--sidebar {
-    background: var(--at-bg-secondary-alt) !important;
+    background: color-mix(in srgb, var(--at-bg-secondary-alt) 75%, transparent) !important;
 }
 
 .stalker-ui-custom-themed .stalker-island--main,
 .stalker-ui-custom-themed .stalker-island--settings-body {
-    background: var(--at-bg) !important;
+    background: color-mix(in srgb, var(--at-bg) 75%, transparent) !important;
 }
 
 .stalker-ui-custom-themed .stalker-modal-title,
@@ -273,7 +259,6 @@
     background-color: var(--at-modal) !important;
     border-radius: var(--at-radius-lg) !important;
     border: 1px solid var(--at-border) !important;
-    box-shadow: var(--at-elevation, 0 8px 16px rgba(0, 0, 0, 0.24)) !important;
     overflow: hidden !important;
     color: var(--at-text) !important;
 }
@@ -301,11 +286,8 @@
     box-sizing: border-box !important;
     border-radius: 0 !important;
     background: transparent !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
     border: none !important;
     outline: none !important;
-    box-shadow: none !important;
     overflow: hidden !important;
     color: var(--at-text);
 }
@@ -313,7 +295,6 @@
 .stalker-ui-native .stalker-island {
     border-radius: 0 !important;
     background: transparent !important;
-    box-shadow: none !important;
     border: none !important;
 }
 
@@ -369,14 +350,12 @@
     border-radius: var(--at-radius) !important;
     background: var(--at-card) !important;
     border: 1px solid var(--at-border) !important;
-    box-shadow: none !important;
     transform: none !important;
 }
 
 .stalker-ui-native .stalker-log-entry:hover {
     background: var(--at-bg-mod-hover) !important;
     border-color: var(--at-border-strong) !important;
-    box-shadow: none !important;
     transform: none !important;
 }
 

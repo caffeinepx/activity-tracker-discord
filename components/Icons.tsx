@@ -334,7 +334,7 @@ export function DeviceBadges({
                                     style={{
                                         backgroundColor: offline ? "var(--background-modifier-accent, #4e5058)" : meta.bg,
                                         color: offline ? "var(--text-muted, #b5bac1)" : meta.color,
-                                        boxShadow: isChanging && !offline ? `0 0 0 2px ${meta.ring}` : undefined,
+                                        outline: isChanging && !offline ? `2px solid ${meta.ring}` : undefined,
                                         opacity: !offline && !isOngoing ? 0.7 : undefined,
                                     }}
                                     data-status={timing.status ?? "offline"}
@@ -419,7 +419,7 @@ export function PlatformPresenceRow({ clientStatus, overallStatus }: { clientSta
             <div className="stalker-platform-presence__overall">
                 <span
                     className="stalker-platform-presence__dot"
-                    style={{ backgroundColor: overall.bg, boxShadow: `0 0 0 3px ${overall.ring}` }}
+                    style={{ backgroundColor: overall.bg, outline: `3px solid ${overall.ring}` }}
                 />
                 <span className="stalker-platform-presence__label">{overall.label}</span>
             </div>

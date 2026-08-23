@@ -80,7 +80,10 @@ export function getThemeColorHexes(themeColors?: [number, number] | number[] | n
     return [a, b];
 }
 
-/** CSS vars / styles for Discord-style profile gradient fill + border ring. */
+/**
+ * CSS vars for a tracked user's Discord profile theme colors.
+ * These are the user's Nitro profile colors — not the plugin UI theme.
+ */
 export function getProfileGradientStyle(themeColors?: [number, number] | number[] | null): Record<string, string> {
     const hexes = getThemeColorHexes(themeColors);
     if (!hexes) return {};
@@ -88,8 +91,8 @@ export function getProfileGradientStyle(themeColors?: [number, number] | number[
     return {
         "--stalker-theme-primary": c1,
         "--stalker-theme-secondary": c2,
-        "--stalker-theme-gradient": `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
-        "--stalker-theme-border": `linear-gradient(135deg, ${c1}, ${c2}, ${c1})`,
+        "--stalker-theme-gradient": `linear-gradient(180deg, ${c1}cc 0%, ${c2}ee 100%)`,
+        "--stalker-theme-gradient-diagonal": `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`,
     };
 }
 

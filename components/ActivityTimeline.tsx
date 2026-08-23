@@ -301,7 +301,8 @@ function TimelineRow({
                 style={{
                     width: trackW,
                     // Keep hour grid lines in sync with zoom
-                    backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 1px, transparent ${hourPx}px)`,
+                    /* cheap hour ticks — avoid repeating-linear-gradient paint cost */
+                    backgroundImage: "none",
                 }}
             >
                 {segments.map((seg, i) => {

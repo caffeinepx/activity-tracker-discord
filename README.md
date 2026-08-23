@@ -63,9 +63,8 @@ A Vencord / Equicord plugin that logs presence, activity, profile changes, and m
 - Local avatar/banner/effect archive under `{logsDir}/assets/{userId}/` (jsonl stays hash-only)
 
 **UI Style Modes**
-1. Full custom UI (plugin colors)
-2. Custom UI + theme colors
-3. Full Discord-native UI
+1. Custom UI + theme colors (default)
+2. Full Discord-native UI (theme compatibility)
 
 ---
 
