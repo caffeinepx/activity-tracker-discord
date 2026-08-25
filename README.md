@@ -77,7 +77,7 @@ A Vencord / Equicord plugin that logs presence, activity, profile changes, and m
 
 | Profile Logs | Profile Logs Preview |
 |---------------|--------------|
-| ![Profile Logs](./assets/new/ProfileLogs.png) | ![Profile Logs Preview](./assets/new/ProfileLogsPreview.png) 
+| ![Profile Logs](./assets/new/ProfileLogs.png) | ![Profile Logs Preview](./assets/new/ProfileLogsPreviewUpdated.png) 
 ### Timeline & Stats
 | Timeline | Stats |
 |----------|-------|
