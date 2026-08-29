@@ -1,7 +1,7 @@
 
-
-import { findByCodeLazy, findByPropsLazy } from "@webpack";
-import { Tooltip, useEffect, useState } from "@webpack/common";
+import { classes } from "@utils/misc";
+import { findByCodeLazy, findByPropsLazy, findCssClassesLazy } from "@webpack";
+import { Parser, Tooltip, useEffect, useMemo, useState } from "@webpack/common";
 
 import { getEffectiveAnimConfig } from "../lib/anim-config";
 import { BorderTrail, SpotlightBorder } from "../lib/motion-primitives";
@@ -22,6 +22,9 @@ import {
 } from "../utils";
 
 const BANNER_FALLBACK = "#1e1f22";
+
+/** Discord message/markup CSS so bio markdown (bold, code, quotes, spoilers) matches the client. */
+const MarkupClasses = findCssClassesLazy("markup", "codeContainer");
 
 /** Discord connection platform icons (same module showConnections uses). */
 const useLegacyPlatformType: (platform: string) => string = findByCodeLazy(".TWITTER_LEGACY:");
@@ -188,105 +191,31 @@ function MutualChips({
     );
 }
 
-function formatDiscordTimestamp(unixSec: number, style: string | undefined): string {
-    const date = new Date(unixSec * 1000);
-    if (Number.isNaN(date.getTime())) return `<t:${unixSec}${style ? `:${style}` : ""}>`;
-
-    const styleKey = style || "f";
-    try {
-        switch (styleKey) {
-            case "t": // short time
-                return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-            case "T": // long time
-                return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" });
-            case "d": // short date
-                return date.toLocaleDateString(undefined, { year: "numeric", month: "numeric", day: "numeric" });
-            case "D": // long date
-                return date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-            case "F": // long date/time
-                return date.toLocaleString(undefined, {
-                    year: "numeric", month: "long", day: "numeric",
-                    hour: "numeric", minute: "2-digit",
-                });
-            case "R":
-            case "r": { // relative
-                const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
-                const abs = Math.abs(diffSec);
-                const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-                const units: [Intl.RelativeTimeFormatUnit, number][] = [
-                    ["year", 31536000],
-                    ["month", 2592000],
-                    ["week", 604800],
-                    ["day", 86400],
-                    ["hour", 3600],
-                    ["minute", 60],
-                    ["second", 1],
-                ];
-                for (const [unit, secs] of units) {
-                    if (abs >= secs || unit === "second") {
-                        return rtf.format(Math.trunc(diffSec / secs), unit);
-                    }
-                }
-                return rtf.format(0, "second");
-            }
-            case "f":
-            default:
-                return date.toLocaleString(undefined, {
-                    year: "numeric", month: "short", day: "numeric",
-                    hour: "numeric", minute: "2-digit",
-                });
-        }
-    } catch {
-        return date.toLocaleString();
-    }
-}
-
-/** Render bio: custom emoji + Discord timestamps `<t:unix:style>`. */
+/**
+ * Render About Me with Discord's own markdown parser.
+ * Profile bios support: bold, italic, underline, strikethrough, spoilers,
+ * inline/code blocks, block quotes, subtext (-#), masked links, emoji, timestamps.
+ * Headers / lists are disabled to match Discord profile behavior.
+ */
 function BioContent({ bio }: { bio: string }) {
-    const nodes: any[] = [];
-    // Match emoji OR timestamp tokens
-    const re = /<(a?):([a-zA-Z0-9_]{2,32}):(\d+)>|<t:(-?\d+)(?::([tTdDfFR]))?>/g;
-    let last = 0;
-    let match: RegExpExecArray | null;
-    let key = 0;
-    while ((match = re.exec(bio)) !== null) {
-        if (match.index > last) {
-            nodes.push(<span key={`t${key++}`}>{bio.slice(last, match.index)}</span>);
+    const parsed = useMemo(() => {
+        try {
+            return Parser.parse(bio, false, {
+                allowLinks: true,
+                allowHeading: false,
+                allowList: false,
+                allowEmojiLinks: true,
+            });
+        } catch {
+            return bio;
         }
-        if (match[0].startsWith("<t:")) {
-            const unix = Number(match[4]);
-            const style = match[5];
-            const label = formatDiscordTimestamp(unix, style);
-            nodes.push(
-                <span
-                    key={`ts${key++}`}
-                    className="stalker-profile-card__bio-timestamp"
-                    title={new Date(unix * 1000).toLocaleString()}
-                >
-                    {label}
-                </span>
-            );
-        } else {
-            const animated = match[1] === "a";
-            const name = match[2];
-            const id = match[3];
-            nodes.push(
-                <img
-                    key={`e${key++}`}
-                    className="stalker-profile-card__bio-emoji"
-                    src={`https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "png"}?size=48&quality=lossless`}
-                    alt={`:${name}:`}
-                    title={`:${name}:`}
-                    draggable={false}
-                />
-            );
-        }
-        last = match.index + match[0].length;
-    }
-    if (last < bio.length) {
-        nodes.push(<span key={`t${key++}`}>{bio.slice(last)}</span>);
-    }
-    return <>{nodes}</>;
+    }, [bio]);
+
+    return (
+        <div className={classes(MarkupClasses.markup, "stalker-profile-card__bio-md")}>
+            {parsed}
+        </div>
+    );
 }
 
 /** Resolve archived / shop effect overlay URL for the card. */

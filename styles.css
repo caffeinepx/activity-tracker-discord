@@ -3332,23 +3332,62 @@
     color: var(--text-normal);
     line-height: 1.5;
     word-break: break-word;
-    white-space: pre-wrap;
 }
 
-.stalker-profile-card__bio-emoji {
+/* Discord markup wrapper inside About Me */
+.stalker-profile-card__bio-md {
+    white-space: break-spaces;
+    word-break: break-word;
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+}
+
+.stalker-profile-card__bio-md .emoji,
+.stalker-profile-card__bio-md img.emoji {
     width: 1.35em;
     height: 1.35em;
     vertical-align: -0.25em;
     object-fit: contain;
-    display: inline-block;
-    margin: 0 1px;
 }
 
-.stalker-profile-card__bio-timestamp {
-    display: inline;
-    color: var(--text-link, #00a8fc);
-    font-weight: 500;
-    cursor: help;
+/*
+ * Soft spoilers for profile bios: keep text readable at reduced opacity
+ * (instead of fully blacked out), click still reveals to full opacity.
+ */
+.stalker-profile-card__bio-md [class*="spoilerContent"],
+.stalker-profile-card__bio-md [class*="spoilerMarkdownContent"] {
+    background: color-mix(in srgb, var(--background-modifier-accent, #4e5058) 55%, transparent) !important;
+    border-radius: 3px;
+    transition: background 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
+}
+
+.stalker-profile-card__bio-md [class*="spoilerContent"][class*="hidden"],
+.stalker-profile-card__bio-md [class*="spoilerContent"][aria-expanded="false"],
+.stalker-profile-card__bio-md [class*="spoilerMarkdownContent"][class*="obscured"],
+.stalker-profile-card__bio-md [class*="obscured"] {
+    opacity: 0.5 !important;
+    filter: none !important;
+    color: var(--text-normal) !important;
+    -webkit-text-fill-color: var(--text-normal) !important;
+    user-select: text !important;
+}
+
+.stalker-profile-card__bio-md [class*="spoilerContent"][class*="hidden"] *,
+.stalker-profile-card__bio-md [class*="spoilerMarkdownContent"][class*="obscured"] *,
+.stalker-profile-card__bio-md [class*="obscured"] * {
+    opacity: 1 !important;
+    filter: none !important;
+    color: inherit !important;
+    -webkit-text-fill-color: inherit !important;
+    visibility: visible !important;
+}
+
+.stalker-profile-card__bio-md [class*="spoilerContent"][class*="revealed"],
+.stalker-profile-card__bio-md [class*="spoilerContent"][aria-expanded="true"],
+.stalker-profile-card__bio-md [class*="spoilerMarkdownContent"]:not([class*="obscured"]) {
+    opacity: 1 !important;
+    background: color-mix(in srgb, var(--background-modifier-accent, #4e5058) 25%, transparent) !important;
 }
 
 .stalker-profile-card__connections {
