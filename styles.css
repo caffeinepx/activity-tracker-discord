@@ -2367,7 +2367,7 @@
     font-weight: 700;
     letter-spacing: 0.2px;
     text-transform: uppercase;
-    background: transparent;
+    background: rgba(242, 63, 67, 0.3);
     color: #fff !important;
     border: 1px solid rgba(255, 255, 255, 0.12);
     cursor: help;
