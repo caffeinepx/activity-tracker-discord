@@ -101,6 +101,31 @@ export function resolveAccentBannerColor(user?: any, profile?: any): string | nu
     return null;
 }
 
+/** True when Nitro profile theme_colors (gradient) are present. */
+export function hasProfileThemeColors(themeColors?: [number, number] | number[] | null): boolean {
+    if (!themeColors || !Array.isArray(themeColors) || themeColors.length < 2) return false;
+    return discordColorToHex(themeColors[0]) != null && discordColorToHex(themeColors[1]) != null;
+}
+
+/**
+ * Banner color to track/log: solid accent for non-Nitro only.
+ * Nitro profiles already use theme_colors — ignore accent/bannerColor noise for them.
+ */
+export function resolveTrackedBannerColor(
+    user?: any,
+    profile?: any,
+    themeColors?: [number, number] | number[] | null
+): string | null | undefined {
+    const theme = themeColors
+        ?? profile?.theme_colors
+        ?? profile?.themeColors
+        ?? profile?.user_profile?.theme_colors
+        ?? profile?.userProfile?.theme_colors
+        ?? undefined;
+    if (hasProfileThemeColors(theme)) return undefined;
+    return resolveAccentBannerColor(user, profile);
+}
+
 /** Theme colors → [primaryHex, secondaryHex] for CSS gradients / border rings. */
 export function getThemeColorHexes(themeColors?: [number, number] | number[] | null): [string, string] | null {
     if (!themeColors || !Array.isArray(themeColors) || themeColors.length < 2) return null;

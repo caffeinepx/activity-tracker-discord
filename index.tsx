@@ -66,7 +66,7 @@ import {
     isPotentiallyInvisibleTransition,
     logger,
     removeFromWhitelist,
-    resolveAccentBannerColor,
+    resolveTrackedBannerColor,
     summarizeClientStatus,
     updateMobileOnlineCandidate
 } from "./utils";
@@ -173,7 +173,7 @@ async function stalkUser(id: string) {
                     global_name: (u as any).global_name ?? (u as any).globalName ?? null,
                     bio: userProfile.bio ?? null,
                     banner,
-                    banner_color: resolveAccentBannerColor(u, userProfile),
+                    banner_color: resolveTrackedBannerColor(u, userProfile, cosmetics.theme_colors),
                     avatarDecoration: cosmetics.avatarDecoration,
                     avatarDecorationData: cosmetics.avatarDecorationData,
                     customStatus,
@@ -402,6 +402,7 @@ export default definePlugin({
                     ...extractMutualsFromProfilePayload(userProfile),
                 };
 
+                const theme_colors = cosmetics.theme_colors ?? profileData.theme_colors ?? null;
                 const newSnapshot: ProfileSnapshot = {
                     username: cur.username,
                     avatar: currentAvatar,
@@ -409,12 +410,13 @@ export default definePlugin({
                     global_name: (cur as any).global_name ?? (cur as any).globalName ?? null,
                     bio: profileData.bio ?? null,
                     banner: currentBanner,
-                    banner_color: resolveAccentBannerColor(cur, profileData) ?? resolveAccentBannerColor(cur, userProfile),
+                    banner_color: resolveTrackedBannerColor(cur, profileData, theme_colors)
+                        ?? resolveTrackedBannerColor(cur, userProfile, theme_colors),
                     avatarDecoration: cosmetics.avatarDecoration,
                     avatarDecorationData: cosmetics.avatarDecorationData,
                     connected_accounts: connectedAccounts,
                     pronouns: profileData.pronouns ?? null,
-                    theme_colors: cosmetics.theme_colors ?? profileData.theme_colors ?? null,
+                    theme_colors,
                     emoji: profileData.emoji ?? null,
                     customStatus,
                     customStatusEmoji,

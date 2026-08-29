@@ -15,9 +15,10 @@ import {
     getDurationLabel,
     getPlatformLabel,
     logger,
+    hasProfileThemeColors,
     pickEffectOverlayUrl,
-    resolveAccentBannerColor,
     resolveProfileEffectPreview,
+    resolveTrackedBannerColor,
     statusMatchesNotifyToggle,
 } from "./utils";
 
@@ -763,8 +764,11 @@ export function captureProfileSnapshot(user: any, profileStore?: any, activities
     const profile = profileStore?.getUserProfile?.(user.id);
     const avatar = user.avatar ?? null;
     const banner = profile ? (profile.banner ?? user.banner ?? null) : undefined;
-    // Non-Nitro solid banner uses accent_color; Nitro may set bannerColor.
-    const banner_color = resolveAccentBannerColor(user, profile) ?? undefined;
+    // Cosmetics first so Nitro theme_colors can suppress solid banner_color tracking.
+    const cosmetics = extractProfileCosmetics(user, profile);
+    const theme_colors = cosmetics.theme_colors ?? profile?.theme_colors ?? undefined;
+    // Non-Nitro solid accent only — Nitro uses theme_colors / gradients instead.
+    const banner_color = resolveTrackedBannerColor(user, profile, theme_colors);
     const customStatusActivity = activities?.find(act => act.type === 4);
     // Text may be null for emoji-only custom statuses — still a real status
     const customStatus = customStatusActivity
@@ -779,9 +783,6 @@ export function captureProfileSnapshot(user: any, profileStore?: any, activities
         name: acc.name,
         verified: acc.verified
     })) : undefined;
-
-    // Cosmetics: frames, decorations, nameplates, effects, theme gradient
-    const cosmetics = extractProfileCosmetics(user, profile);
 
     const mutuals = profile ? extractMutualsFromProfilePayload(profile) : {};
 
@@ -798,7 +799,7 @@ export function captureProfileSnapshot(user: any, profileStore?: any, activities
         customStatus: customStatusActivity ? (customStatus ?? null) : undefined,
         customStatusEmoji: customStatusActivity ? (customStatusEmoji ?? null) : undefined,
         pronouns: profile ? (profile.pronouns ?? null) : undefined,
-        theme_colors: cosmetics.theme_colors ?? profile?.theme_colors ?? undefined,
+        theme_colors,
         emoji: profile?.emoji ?? undefined,
         connected_accounts: connectedAccounts,
         nameplate: cosmetics.nameplate,
@@ -1027,6 +1028,13 @@ export function detectProfileChanges(prev: ProfileSnapshot, current: ProfileSnap
             continue;
         }
 
+        // Nitro theme_colors already cover profile coloring — never log solid banner_color for them.
+        if (key === "banner_color") {
+            if (hasProfileThemeColors(prev.theme_colors) || hasProfileThemeColors(current.theme_colors)) {
+                continue;
+            }
+        }
+
         if (prev[key] === undefined || current[key] === undefined) continue;
         if (prev[key] === current[key]) continue;
 
@@ -1118,7 +1126,12 @@ export function queueProfileChangeLog(opts: {
             if (!userConfig.logProfileChanges) return;
 
             // Archive old + new avatar/banner so CDN expiry doesn't blank history previews
-            if (finalChanges.includes("avatar") || finalChanges.includes("banner")) {
+            if (
+                finalChanges.includes("avatar")
+                || finalChanges.includes("banner")
+                || finalChanges.includes("avatar_decoration")
+                || finalChanges.includes("avatarDecoration")
+            ) {
                 void archiveProfileAsset(userId, "avatar", stableBefore.avatar);
                 void archiveProfileAsset(userId, "banner", stableBefore.banner ?? null);
                 void archiveProfileAssets(userId, after);

@@ -10,7 +10,7 @@ import {
     getNameplateStaticUrl,
     getProfileGradientStyle,
     getThemeColorHexes,
-    resolveAccentBannerColor,
+    resolveTrackedBannerColor,
 } from "../utils";
 
 function hashExt(hash: string) {
@@ -38,8 +38,9 @@ export function resolveUserCosmeticsSnapshot(userId: string): ProfileSnapshot | 
         avatar: tracked?.avatar ?? user?.avatar ?? null,
         global_name: tracked?.global_name ?? user?.globalName ?? user?.global_name ?? null,
         banner: tracked?.banner ?? user?.banner ?? null,
-        // Solid banner fill only (accent / bannerColor). Nitro theme_colors stay separate above.
-        banner_color: tracked?.banner_color ?? resolveAccentBannerColor(user) ?? null,
+        // Solid banner fill only for non-Nitro; Nitro theme_colors stay separate.
+        banner_color: tracked?.banner_color
+            ?? resolveTrackedBannerColor(user, undefined, tracked?.theme_colors) ?? null,
         avatarDecoration: tracked?.avatarDecoration ?? user?.avatarDecorationData?.asset ?? user?.avatar_decoration_data?.asset ?? null,
         avatarDecorationData:
             tracked?.avatarDecorationData ??

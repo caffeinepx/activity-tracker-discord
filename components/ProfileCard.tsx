@@ -349,7 +349,9 @@ export function ProfileCard({
     const bannerColor = snapshot.banner_color ?? null;
     const avatarDecorationUrl = snapshot.avatarDecorationData
         ? getAvatarDecorationUrl(snapshot.avatarDecorationData)
-        : null;
+        : snapshot.avatarDecoration
+            ? getAvatarDecorationUrl({ asset: snapshot.avatarDecoration })
+            : null;
     const themeStyle = getProfileGradientStyle(snapshot.theme_colors);
     const hexes = getThemeColorHexes(snapshot.theme_colors);
     const nameplateUrl = getNameplateStaticUrl(snapshot.nameplateData);
@@ -426,18 +428,25 @@ export function ProfileCard({
                 </div>
             )}
 
-            <ChangedTrail active={isChanged("banner") || isChanged("banner_color")}>
-            <div
-                className="stalker-profile-card__banner-section"
-                style={isChanged("banner") || isChanged("banner_color")
-                    ? { outline: "2px solid var(--at-brand, var(--brand-experiment, #5865f2))" }
-                    : undefined}
-            >
-                <SafeBanner
-                    userId={userId}
-                    hash={snapshot.banner}
-                    bannerColor={bannerColor}
-                />
+            <div className="stalker-profile-card__banner-section">
+                {/* Trail only around the banner fill — never wrap the hanging avatar (overflow clips it in half). */}
+                <ChangedTrail
+                    active={isChanged("banner") || isChanged("banner_color")}
+                    className="stalker-changed-trail--banner"
+                >
+                    <div
+                        className="stalker-profile-card__banner-wrap"
+                        style={isChanged("banner") || isChanged("banner_color")
+                            ? { outline: "2px solid var(--at-brand, var(--brand-experiment, #5865f2))" }
+                            : undefined}
+                    >
+                        <SafeBanner
+                            userId={userId}
+                            hash={snapshot.banner}
+                            bannerColor={bannerColor}
+                        />
+                    </div>
+                </ChangedTrail>
 
                 <ChangedTrail active={isChanged("avatar") || isChanged("avatarDecoration")} className="stalker-changed-trail--avatar">
                 <div
@@ -492,7 +501,6 @@ export function ProfileCard({
                     </div>
                 )}
             </div>
-            </ChangedTrail>
 
             <div
                 className="stalker-profile-card__body"
