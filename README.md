@@ -2,7 +2,7 @@
 
 A Vencord / Equicord plugin that logs presence, activity, profile changes, and messages for selected users.
 
-> **Maintained by** Scarlett 🎀.  
+> **Maintained by** Scarlett 🎀 and <img src="./assets/grok-mark.svg" alt="Grok" height="16" /> Grok.  
 > **This is a fork** of [Ondra-D/vencord-activity-tracker](https://github.com/Ondra-D/vencord-activity-tracker).  
 > Original plugin by **Ondra_D** — this fork keeps the core tracking logic and heavily improves the UI + adds many quality-of-life features.
 
