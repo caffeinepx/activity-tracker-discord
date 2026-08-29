@@ -207,7 +207,7 @@ const Section = findComponentByCodeLazy("headingVariant:", ".section", ".header"
 export default definePlugin({
     name: "Activity Tracker",
     description: "Advanced user presence and activity monitoring plugin that logs presence changes, profile updates, and status updates. Track when users change their status, monitor profile edits, view historical activity trends, and receive customizable notifications for selected users.",
-    authors: [{ id: 534759293065625620n, name: "Ondra_D" }],
+    authors: [{ id: 1217564834825109604n, name: "Scarlett 🎀" }],
     dependencies: ["HeaderBarAPI"],
     settings,
     headerBarButton: {
