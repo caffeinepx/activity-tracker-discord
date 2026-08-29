@@ -63,12 +63,42 @@ export function discordColorToHex(color: number | string | null | undefined): st
     if (typeof color === "string") {
         const s = color.trim();
         if (s.startsWith("#")) return s.length >= 7 ? s.slice(0, 7) : s;
+        // rgb(208, 141, 209) from Discord DOM / some payloads
+        const rgb = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+        if (rgb) {
+            const r = Number(rgb[1]) & 255;
+            const g = Number(rgb[2]) & 255;
+            const b = Number(rgb[3]) & 255;
+            return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
+        }
         const n = parseInt(s, 10);
         if (Number.isFinite(n)) return discordColorToHex(n);
         return null;
     }
     const n = color >>> 0;
     return `#${(n & 0xffffff).toString(16).padStart(6, "0")}`;
+}
+
+/**
+ * Solid banner fill for users without a banner image (non-Nitro accent / banner color).
+ * Discord stores this as accent_color / accentColor / bannerColor (integer or hex).
+ */
+export function resolveAccentBannerColor(user?: any, profile?: any): string | null {
+    const candidates = [
+        profile?.bannerColor,
+        profile?.banner_color,
+        profile?.accentColor,
+        profile?.accent_color,
+        user?.bannerColor,
+        user?.banner_color,
+        user?.accentColor,
+        user?.accent_color,
+    ];
+    for (const c of candidates) {
+        const hex = discordColorToHex(c);
+        if (hex) return hex;
+    }
+    return null;
 }
 
 /** Theme colors → [primaryHex, secondaryHex] for CSS gradients / border rings. */

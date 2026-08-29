@@ -4,11 +4,13 @@ import { UserStore, useState } from "@webpack/common";
 import { lastKnownUsers } from "../store";
 import { ProfileSnapshot } from "../types";
 import {
+    discordColorToHex,
     getAvatarDecorationUrl,
     getNameplatePaletteColors,
     getNameplateStaticUrl,
     getProfileGradientStyle,
     getThemeColorHexes,
+    resolveAccentBannerColor,
 } from "../utils";
 
 function hashExt(hash: string) {
@@ -36,7 +38,8 @@ export function resolveUserCosmeticsSnapshot(userId: string): ProfileSnapshot | 
         avatar: tracked?.avatar ?? user?.avatar ?? null,
         global_name: tracked?.global_name ?? user?.globalName ?? user?.global_name ?? null,
         banner: tracked?.banner ?? user?.banner ?? null,
-        banner_color: tracked?.banner_color ?? user?.bannerColor ?? user?.banner_color ?? null,
+        // Solid banner fill only (accent / bannerColor). Nitro theme_colors stay separate above.
+        banner_color: tracked?.banner_color ?? resolveAccentBannerColor(user) ?? null,
         avatarDecoration: tracked?.avatarDecoration ?? user?.avatarDecorationData?.asset ?? user?.avatar_decoration_data?.asset ?? null,
         avatarDecorationData:
             tracked?.avatarDecorationData ??
@@ -97,12 +100,8 @@ export function CosmeticsUserIsland({
     const nameplateUrl = !screenshotMode ? getNameplateStaticUrl(snap?.nameplateData) : null;
     const palette = getNameplatePaletteColors(snap?.nameplateData?.palette);
     const hasEffect = !!(snap?.profileEffectData || snap?.profileEffect);
-    const bannerColor = snap?.banner_color
-        ? (String(snap.banner_color).startsWith("#")
-            ? String(snap.banner_color)
-            : `#${Number(snap.banner_color).toString(16).padStart(6, "0")}`)
-        : null;
-    // Solid banner_color when no image; dark fallback — never the old rainbow / theme fill
+    // Solid accent/banner color for non-image banners only — does not touch Nitro theme_colors
+    const bannerColor = discordColorToHex(snap?.banner_color) ?? null;
     const bannerFallback = bannerColor || "#1e1f22";
 
     const shellClass = [

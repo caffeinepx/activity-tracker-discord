@@ -4,6 +4,16 @@ import { Button } from "@components/Button";
 import { ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
 import { GuildStore, NavigationRouter, PresenceStore, ScrollerThin, Text, Tooltip, useEffect, useMemo, UserStore, useState } from "@webpack/common";
 
+import { getEffectiveAnimConfig } from "../lib/anim-config";
+import {
+    AnimatedGroup,
+    BorderTrail,
+    GlowEffect,
+    SegmentedControl,
+    TextShimmer,
+    statusTrailColor,
+} from "../lib/motion-primitives";
+import { animate } from "motion";
 import { getScreenshotRedactMode, getUiModeClass, getWhitelistedIds, isDebugEnabled, settings, type ScreenshotRedactMode } from "../settings";
 import { clearProfileSnapshots, deleteUserLogs, getNativeHelper, importPresenceLogsJson, isDesktopEnv, loadPresenceLogs, presenceLogListeners, presenceLogs } from "../store";
 import { PresenceLogEntry } from "../types";
@@ -575,10 +585,29 @@ function LivePlatformStrip({ userId }: { userId: string }) {
         const direct = (PresenceStore as any)?.getClientStatuses?.(userId);
         return { ...(stateStatuses ?? {}), ...(direct ?? {}) } as Record<string, string>;
     })();
+    const statusKey = (status ?? "offline").toLowerCase();
+    const anim = getEffectiveAnimConfig(userId);
+    // Same BorderTrail as log chips — only on the sidebar presence badge
+    const trail = anim.enabled && anim.statusFx && statusKey !== "offline" && statusKey !== "invisible";
 
     return (
         <div className="stalker-live-platform-strip">
-            <span className={getStatusClass(status ?? "offline")}>{getStatusLabel(status ?? "offline")}</span>
+            <span
+                className={`${getStatusClass(status ?? "offline")} stalker-live-platform-strip__presence${trail ? " stalker-live-platform-strip__presence--trail" : ""}`}
+                style={trail ? { ["--at-trail-color" as any]: statusTrailColor(statusKey) } : undefined}
+            >
+                {trail && (
+                    <BorderTrail
+                        color={statusTrailColor(statusKey)}
+                        size={16}
+                        duration={anim.continuousMode === "always" ? 2.8 : 4.2}
+                        mode={anim.continuousMode === "hover" ? "always" : anim.continuousMode}
+                    />
+                )}
+                <span className="stalker-live-platform-strip__presence-text">
+                    {getStatusLabel(status ?? "offline")}
+                </span>
+            </span>
             <DeviceBadges clientStatus={clientStatus} showAll />
         </div>
     );
@@ -594,9 +623,23 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
     const isCombinedMode = !filterUserId;
     /** null = all tracked (default). Explicit string[] = subset (may be empty). Combined mode only. */
     const [includedUserIds, setIncludedUserIds] = useState<string[] | null>(null);
-    const { uiMode, whitelistedIds } = settings.use(["uiMode", "whitelistedIds"]);
+    const { uiMode, whitelistedIds, enableAnimations, animLists, animFilters, animStatusFx, animProfileSpotlight, animContinuousMode } = settings.use([
+        "uiMode",
+        "whitelistedIds",
+        "enableAnimations",
+        "animLists",
+        "animFilters",
+        "animStatusFx",
+        "animProfileSpotlight",
+        "animContinuousMode",
+    ]);
     const uiModeClass = getUiModeClass(uiMode as any);
     const trackedIds = useMemo(() => getWhitelistedIds(), [whitelistedIds]);
+    // Recompute when plugin anim settings or scoped user change
+    const anim = useMemo(
+        () => getEffectiveAnimConfig(filterUserId),
+        [filterUserId, enableAnimations, animLists, animFilters, animStatusFx, animProfileSpotlight, animContinuousMode]
+    );
 
     const setRedactModePersist = (mode: ScreenshotRedactMode) => {
         setRedactMode(mode);
@@ -817,16 +860,32 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
         ? "Nothing for this day — use ← Previous day to browse older logs."
         : "Activity will appear here as it is recorded.";
 
+    const listAnimKey = `${selectedSection}-${dayOffset}-${platformFilter}-${mainView}`;
+
     const renderLogList = (items: PresenceLogEntry[], emptyMessage: string, renderExtra?: (entry: PresenceLogEntry) => React.ReactNode) => {
         if (!items.length) return <EmptyState message={emptyMessage} hint={emptyHint} />;
 
-        return (
-            <ScrollerThin className="stalker-log-list">
-                {items.map(entry => (
+        const rows = items.map(entry => {
+                const statusKey = ((entry.currentStatus ?? entry.previousStatus ?? "online") as string).toLowerCase();
+                const hoverStatus =
+                    selectedSection === "presence"
+                        ? (statusKey === "idle" || statusKey === "dnd" || statusKey === "offline" || statusKey === "invisible"
+                            ? statusKey
+                            : "online")
+                        : "brand";
+                return (
                     <div
                         key={`${entry.userId}-${entry.timestamp}-${selectedSection}`}
-                        className={`stalker-log-entry${entry.potentiallyInvisible ? " stalker-log-entry--suspicious" : ""}`}
+                        className={`stalker-log-entry stalker-log-entry--section-${selectedSection} stalker-log-entry--hover-${hoverStatus}${entry.potentiallyInvisible ? " stalker-log-entry--suspicious" : ""}${(anim.statusFx && anim.continuousMode === "hover") ? " stalker-log-entry--fx-hover" : ""}`}
                     >
+                        {anim.statusFx && entry.potentiallyInvisible && (
+                            <GlowEffect
+                                colors={["#f23f43", "#7a1218"]}
+                                mode={anim.continuousMode === "always" ? "pulse" : "static"}
+                                continuousMode={anim.continuousMode}
+                                blurPx={anim.continuousMode === "subtle" ? 14 : 20}
+                            />
+                        )}
                         <div className="stalker-log-entry__header">
                             <div className="stalker-log-entry__identity">
                                 <UserAvatar
@@ -904,7 +963,26 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                                             )}
                                         </div>
                                         {jumpLink && (
-                                            <Button size="small" variant="primary" className="stalker-message-context__jump" onClick={() => NavigationRouter.transitionTo(jumpLink)}>
+                                            <Button
+                                                size="small"
+                                                variant="primary"
+                                                className="stalker-message-context__jump"
+                                                onClick={() => {
+                                                    const root = document.querySelector(".stalker-history-root") as HTMLElement | null;
+                                                    const go = () => {
+                                                        try { modalProps.onClose(); } catch { /* ignore */ }
+                                                        NavigationRouter.transitionTo(jumpLink);
+                                                    };
+                                                    if (root && anim.enabled && !anim.reducedMotion) {
+                                                        root.classList.add("stalker-history-root--exiting");
+                                                        // Short exit — don't wait for full settle before navigating
+                                                        animate(root, { opacity: 0, scale: 0.98, y: 6 }, { duration: 0.1, ease: [0.4, 0, 1, 1] });
+                                                        window.setTimeout(go, 70);
+                                                    } else {
+                                                        go();
+                                                    }
+                                                }}
+                                            >
                                                 Jump
                                             </Button>
                                         )}
@@ -923,19 +1001,40 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                                 const label = getDurationLabel(chip.durationMs);
                                 if (!label) return null;
                                 const plat = chip.device ? getPlatformLabel(chip.device) : null;
-                                // e.g. "Mobile Online 2h 14m" or "Desktop DND 12m · ongoing"
-                                const text = plat
+                                const mainText = plat
                                     ? `${plat} ${getStatusLabel(chip.status)} ${label}`
                                     : `${getStatusLabel(chip.status)} ${label}`;
+                                const fullText = chip.ongoing ? `${mainText} · ongoing` : mainText;
+                                const trail = !!(anim.statusFx && chip.ongoing);
                                 return (
                                     <span
                                         key={chip.key}
-                                        className={`stalker-meta-chip ${chipClassForStatus(chip.status)}${chip.ongoing ? " stalker-meta-chip--ongoing" : ""}`}
+                                        className={`stalker-meta-chip ${chipClassForStatus(chip.status)}${chip.ongoing ? " stalker-meta-chip--ongoing" : ""}${trail ? " stalker-meta-chip--trail" : ""}${trail && anim.continuousMode === "hover" ? " stalker-meta-chip--fx-hover" : ""}`}
+                                        style={trail ? { ["--at-trail-color" as any]: statusTrailColor(chip.status) } : undefined}
                                         title={chip.ongoing
                                             ? "Still active on this platform at this time"
                                             : "How long that status lasted on this platform"}
                                     >
-                                        {text}{chip.ongoing ? " · ongoing" : ""}
+                                        {trail && (
+                                            <BorderTrail
+                                                color={statusTrailColor(chip.status)}
+                                                size={16}
+                                                duration={anim.continuousMode === "always" ? 2.8 : 4.2}
+                                                mode={anim.continuousMode}
+                                            />
+                                        )}
+                                        {trail ? (
+                                            <TextShimmer
+                                                className="stalker-meta-chip__text"
+                                                mode={anim.continuousMode === "hover" ? "hover" : "always"}
+                                                duration={1.45}
+                                                highlightColor="#ffffff"
+                                            >
+                                                {fullText}
+                                            </TextShimmer>
+                                        ) : (
+                                            <span className="stalker-meta-chip__text">{fullText}</span>
+                                        )}
                                     </span>
                                 );
                             })}
@@ -944,7 +1043,25 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                             {renderExtra?.(entry)}
                         </div>
                     </div>
-                ))}
+                );
+                });
+
+        return (
+            <ScrollerThin className="stalker-log-list">
+                {anim.lists && items.length <= 24 ? (
+                    <AnimatedGroup
+                        className="stalker-log-list-anim"
+                        animationKey={listAnimKey}
+                        preset="fade"
+                        staggerDelay={0.028}
+                        maxAnimated={10}
+                        duration={0.28}
+                    >
+                        {rows}
+                    </AnimatedGroup>
+                ) : (
+                    <div className="stalker-log-list-anim">{rows}</div>
+                )}
             </ScrollerThin>
         );
     };
@@ -1113,17 +1230,33 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                             {SECTIONS.map(section => {
                                 const Icon = section.icon;
                                 const count = sectionCounts[section.id];
-                                const active = selectedSection === section.id;
+                                const active = selectedSection === section.id && mainView === "logs";
                                 return (
                                     <button
                                         key={section.id}
                                         type="button"
                                         className={`stalker-sidebar-item${active ? " stalker-sidebar-item--active" : ""}`}
-                                        onClick={() => setSelectedSection(section.id)}
+                                        onClick={() => {
+                                            setSelectedSection(section.id);
+                                            setMainView("logs");
+                                        }}
                                     >
                                         <span className="stalker-sidebar-item__icon"><Icon /></span>
                                         <span className="stalker-sidebar-item__content">
-                                            <span className="stalker-sidebar-item__label">{section.label}</span>
+                                            <span className={`stalker-sidebar-item__label${active && anim.enabled ? " stalker-sidebar-item__label--shimmer" : ""}`}>
+                                                {active && anim.enabled ? (
+                                                    <TextShimmer
+                                                        className="stalker-sidebar-item__shimmer"
+                                                        duration={2.0}
+                                                        mode="always"
+                                                        highlightColor="rgba(255,255,255,0.95)"
+                                                    >
+                                                        {section.label}
+                                                    </TextShimmer>
+                                                ) : (
+                                                    section.label
+                                                )}
+                                            </span>
                                             <span className="stalker-sidebar-item__desc">{section.description}</span>
                                         </span>
                                         <span className={`stalker-sidebar-item__count${count > 0 ? " stalker-sidebar-item__count--has" : ""}`}>
@@ -1199,28 +1332,36 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                         </div>
 
                         {mainView === "logs" && selectedSection === "presence" && (
-                            <div className="stalker-platform-filters">
-                                {([
-                                    { id: "all" as const, label: "All" },
-                                    { id: "desktop" as const, label: "Desktop" },
-                                    { id: "mobile" as const, label: "Mobile" },
-                                    { id: "web" as const, label: "Web" },
-                                    { id: "embedded" as const, label: "Console" },
-                                    { id: "vr" as const, label: "VR" },
-                                ]).map(({ id, label }) => {
-                                    const Icon = id === "all" ? null : DeviceIcons[id];
-                                    return (
-                                        <button
-                                            key={id}
-                                            type="button"
-                                            className={`stalker-platform-chip${platformFilter === id ? " stalker-platform-chip--active" : ""}`}
-                                            onClick={() => setPlatformFilter(id)}
-                                        >
-                                            {Icon && <span className="stalker-platform-chip__icon"><Icon /></span>}
-                                            {label}
-                                        </button>
-                                    );
-                                })}
+                            <div className="stalker-platform-seg">
+                                <SegmentedControl
+                                    className="stalker-platform-filters"
+                                    activeId={platformFilter}
+                                    enabled={anim.filters}
+                                    pillClassName="stalker-platform-filters__pill"
+                                >
+                                    {([
+                                        { id: "all" as const, label: "All" },
+                                        { id: "desktop" as const, label: "Desktop" },
+                                        { id: "mobile" as const, label: "Mobile" },
+                                        { id: "web" as const, label: "Web" },
+                                        { id: "embedded" as const, label: "Console" },
+                                        { id: "vr" as const, label: "VR" },
+                                    ]).map(({ id, label }) => {
+                                        const Icon = id === "all" ? null : DeviceIcons[id];
+                                        return (
+                                            <button
+                                                key={id}
+                                                type="button"
+                                                data-at-seg={id}
+                                                className={`stalker-platform-chip${platformFilter === id ? " stalker-platform-chip--active" : ""}`}
+                                                onClick={() => setPlatformFilter(id)}
+                                            >
+                                                {Icon && <span className="stalker-platform-chip__icon"><Icon /></span>}
+                                                {label}
+                                            </button>
+                                        );
+                                    })}
+                                </SegmentedControl>
                             </div>
                         )}
 
@@ -1229,23 +1370,32 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                                 <div className="stalker-empty-state">
                                     <Text variant="text-md/medium">Loading logs…</Text>
                                 </div>
-                            ) : mainView === "insights" ? (
-                                <ActivityInsightsPanel
-                                    userId={filterUserId}
-                                    dayLogs={logsForDay.filter(forUser)}
-                                    dayStart={dayRange.start}
-                                    dayEnd={dayRange.end}
-                                    dayLabel={dayLabel}
-                                    screenshotMode={screenshotMode}
-                                    redactMode={redactMode}
-                                />
                             ) : (
-                                <>
-                                    {selectedSection === "presence" && renderLogList(filteredPresenceItems, "No presence updates for this day.")}
-                                    {selectedSection === "profile" && renderLogList(profileItems, "No profile updates for this day.")}
-                                    {selectedSection === "messages" && renderLogList(messageItems, "No messages recorded for this day.")}
-                                    {selectedSection === "rich" && renderLogList(richActivityItems, "No rich presence updates for this day.")}
-                                </>
+                                /* Soft CSS enter only — carousel + stagger on dense lists was glitchy */
+                                <div
+                                    key={`${mainView}-${selectedSection}-${dayOffset}-${platformFilter}`}
+                                    className={`stalker-main-body-anim${anim.lists ? " stalker-main-body-anim--enter" : ""}`}
+                                >
+                                    {mainView === "insights" ? (
+                                        <ActivityInsightsPanel
+                                            userId={filterUserId}
+                                            dayLogs={logsForDay.filter(forUser)}
+                                            dayStart={dayRange.start}
+                                            dayEnd={dayRange.end}
+                                            dayLabel={dayLabel}
+                                            screenshotMode={screenshotMode}
+                                            redactMode={redactMode}
+                                            animFilters={anim.filters}
+                                        />
+                                    ) : (
+                                        <>
+                                            {selectedSection === "presence" && renderLogList(filteredPresenceItems, "No presence updates for this day.")}
+                                            {selectedSection === "profile" && renderLogList(profileItems, "No profile updates for this day.")}
+                                            {selectedSection === "messages" && renderLogList(messageItems, "No messages recorded for this day.")}
+                                            {selectedSection === "rich" && renderLogList(richActivityItems, "No rich presence updates for this day.")}
+                                        </>
+                                    )}
+                                </div>
                             )}
                         </div>
                     </div>

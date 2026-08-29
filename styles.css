@@ -999,6 +999,7 @@
 /* Outer shared backdrop — dark mica / acrylic stage behind islands */
 .stalker-islands-shell {
     --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
+    --at-bg-tertiary: var(--background-base-lowest, var(--background-tertiary, #1e1f22));
     display: flex !important;
     flex-direction: column !important;
     /* space BETWEEN islands */
@@ -1406,9 +1407,9 @@
     max-width: 180px;
     padding: 6px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--background-modifier-accent, rgba(255, 255, 255, 0.08));
     background: var(--background-secondary, #2b2d31);
-    color: #f2f3f5;
+    color: var(--text-normal, #f2f3f5);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -1421,8 +1422,8 @@
 }
 
 .stalker-user-filter__btn--active {
-    border-color: rgba(88, 101, 242, 0.45);
-    background: rgba(88, 101, 242, 0.15);
+    border-color: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 55%, transparent);
+    background: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 18%, transparent);
 }
 
 .stalker-user-filter__label {
@@ -1452,8 +1453,9 @@
     overflow-y: auto;
     padding: 6px;
     border-radius: 12px;
-    background: #111214;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--background-floating, var(--background-tertiary, #111214));
+    border: 1px solid color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 28%, transparent);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255,255,255,0.04);
     z-index: 10000;
     display: flex;
     flex-direction: column;
@@ -1483,7 +1485,7 @@
 }
 
 .stalker-user-filter__action:hover {
-    background: rgba(88, 101, 242, 0.25);
+    background: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 28%, transparent);
     color: #fff;
 }
 
@@ -1513,7 +1515,7 @@
 }
 
 .stalker-user-filter__row--on {
-    background: rgba(88, 101, 242, 0.12);
+    background: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 14%, transparent);
 }
 
 .stalker-user-filter__check {
@@ -1531,8 +1533,8 @@
 }
 
 .stalker-user-filter__check--on {
-    background: var(--brand-experiment, #5865f2);
-    border-color: var(--brand-experiment, #5865f2);
+    background: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2)));
+    border-color: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2)));
     color: #fff;
 }
 
@@ -2185,36 +2187,55 @@
     text-decoration: underline;
 }
 
+.stalker-platform-seg {
+    display: inline-flex;
+    max-width: 100%;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--at-bg-tertiary, var(--background-tertiary, #1e1f22));
+    border: 1px solid var(--background-modifier-accent, rgba(255,255,255,0.08));
+    box-sizing: border-box;
+}
+
 .stalker-platform-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 0;
+    position: relative;
+    width: 100%;
 }
 
 .stalker-platform-chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 20px;
-    border: 1px solid #3f4147;
-    background: #2b2d31;
-    color: #dbdee1 !important;
+    justify-content: center;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted, #b5bac1) !important;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: color 0.15s ease, transform 0.12s ease;
+    white-space: nowrap;
 }
 
 .stalker-platform-chip:hover {
-    background: #35373c;
-    color: #f2f3f5 !important;
+    color: var(--text-normal, #f2f3f5) !important;
+}
+
+.stalker-platform-chip:active {
+    transform: scale(0.98);
 }
 
 .stalker-platform-chip--active {
-    background: var(--brand-experiment, #5865f2) !important;
-    border-color: var(--brand-experiment, #5865f2) !important;
-    color: #fff !important;
+    background: transparent !important;
+    border: none !important;
+    color: var(--text-normal, #fff) !important;
 }
 
 .stalker-platform-chip__icon {
@@ -2234,7 +2255,7 @@
 .stalker-main-body {
     flex: 1 1 auto;
     min-height: 0;
-    overflow: auto;
+    overflow: hidden; /* prevent Discord scroller flash on open/tab swap */
     display: flex;
     flex-direction: column;
 }
@@ -2253,6 +2274,8 @@
 }
 
 .stalker-log-entry {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -2261,6 +2284,7 @@
     background: var(--background-secondary, #2b2d31);
     border: 1px solid rgba(255, 255, 255, 0.04);
     transition: border-color 0.2s ease, transform 0.2s ease;
+    overflow: hidden;
 }
 
 .stalker-log-entry:hover {
@@ -2461,6 +2485,13 @@
     outline: 1px solid rgba(255, 255, 255, 0.12);
 }
 
+.stalker-meta-chip--trail {
+    padding: 4px 9px;
+    gap: 0;
+    outline: 1.5px solid var(--at-trail-color, #23a559);
+    outline-offset: 0;
+}
+
 /* ── Status badges ──────────────────────────────────────────────── */
 
 .stalker-status-badge {
@@ -2659,6 +2690,36 @@
     gap: 6px;
     width: 100%;
 }
+
+/* Sidebar presence chip — same trail technique as log chips */
+.stalker-live-platform-strip__presence {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 6px;
+}
+
+.stalker-live-platform-strip__presence--trail {
+    /* status-colored trail via --at-trail-color */
+}
+
+.stalker-live-platform-strip__presence .at-border-trail {
+    z-index: 0;
+    border-radius: 6px;
+}
+
+.stalker-live-platform-strip__presence .at-border-trail__dot {
+    /* tighter path radius for the small status badge */
+    offset-path: rect(0 auto auto 0 round 6px);
+}
+
+.stalker-live-platform-strip__presence-text {
+    position: relative;
+    z-index: 1;
+}
+
 
 .stalker-platform-presence {
     display: flex;
@@ -3673,7 +3734,7 @@
 .theme-dark .stalker-overview-card-header,
 .theme-dark .stalker-sidebar-item,
 .theme-dark .stalker-sidebar-item__label,
-.theme-dark .stalker-sidebar-item__label *,
+.theme-dark .stalker-sidebar-item__label *:not(.at-text-shimmer__shine),
 .theme-dark .stalker-modal-title,
 .theme-dark .stalker-sidebar-user__name,
 .theme-dark .stalker-sidebar-user__name *,
@@ -3719,22 +3780,23 @@
     color: #949cf7 !important;
 }
 
-.theme-dark .stalker-platform-chip:not(.stalker-platform-chip--active) {
-    color: #dbdee1 !important;
-    background: #2b2d31 !important;
-    border-color: #3f4147 !important;
+/* Segmented platform track — don't force old pill chip fills */
+.theme-dark .stalker-platform-seg .stalker-platform-chip:not(.stalker-platform-chip--active) {
+    color: var(--text-muted, #b5bac1) !important;
+    background: transparent !important;
+    border-color: transparent !important;
 }
 
-.theme-dark .stalker-platform-chip:not(.stalker-platform-chip--active) svg {
-    fill: #dbdee1 !important;
-    color: #dbdee1 !important;
+.theme-dark .stalker-platform-seg .stalker-platform-chip:not(.stalker-platform-chip--active) svg {
+    fill: currentColor !important;
+    color: inherit !important;
 }
 
-/* Keep active platform chip white on brand */
-.theme-dark .stalker-platform-chip--active,
-.theme-dark .stalker-platform-chip--active svg {
-    color: #fff !important;
-    fill: #fff !important;
+.theme-dark .stalker-platform-seg .stalker-platform-chip--active,
+.theme-dark .stalker-platform-seg .stalker-platform-chip--active svg {
+    color: var(--text-normal, #fff) !important;
+    fill: currentColor !important;
+    background: transparent !important;
 }
 
 .stalker-number-input::-webkit-outer-spin-button,
@@ -3766,5 +3828,541 @@
 
     .stalker-sidebar-item {
         flex: 1 1 40%;
+    }
+}
+
+/* ── Curated motion (varied, meaning-tied — not spam) ───────────── */
+
+.stalker-log-list-anim {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.stalker-main-body-anim {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.stalker-main-body-anim--enter {
+    animation: at-panel-in 0.18s ease-out both;
+}
+
+@keyframes at-panel-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Segmented control (platform filters + insights tabs) */
+.at-seg {
+    position: relative;
+}
+
+.at-seg__pill {
+    position: absolute;
+    z-index: 0;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2))) 32%, var(--background-tertiary, #1e1f22));
+    pointer-events: none;
+    box-sizing: border-box;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 35%, transparent);
+}
+
+.stalker-platform-filters .stalker-platform-chip,
+.stalker-insights-tabs .stalker-insights-tab {
+    position: relative;
+    z-index: 1;
+}
+
+.stalker-platform-filters__pill {
+    border-radius: 8px;
+}
+
+.stalker-insights-tabs {
+    position: relative;
+}
+
+.stalker-insights-tabs__pill {
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 35%, transparent);
+}
+
+/* Only clear chip fill when the sliding pill is present */
+.at-seg:has(.at-seg__pill) .stalker-platform-chip--active,
+.at-seg:has(.at-seg__pill) .stalker-insights-tab--active {
+    background: transparent !important;
+}
+
+/* ongoing chip trail styles below */
+
+.stalker-meta-chip__text,
+.stalker-meta-chip__ongoing {
+    position: relative;
+    z-index: 1;
+}
+
+/* Original border trail for presence log chips (do not replace with conic spin) */
+.at-border-trail {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 1.5px solid transparent;
+    mask-clip: padding-box, border-box;
+    mask-composite: intersect;
+    -webkit-mask-clip: padding-box, border-box;
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(transparent, transparent), linear-gradient(#000, #000);
+    -webkit-mask-image: linear-gradient(transparent, transparent), linear-gradient(#000, #000);
+}
+
+.at-border-trail__dot {
+    position: absolute;
+    width: var(--at-trail-size, 28px);
+    height: var(--at-trail-size, 28px);
+    border-radius: 50%;
+    background: var(--at-trail-color, #23a559);
+    box-shadow: 0 0 8px var(--at-trail-color, #23a559);
+    filter: blur(0.5px);
+    offset-path: rect(0 auto auto 0 round 12px);
+    offset-anchor: 50% 50%;
+    animation: at-border-trail-spin var(--at-trail-duration, 4.5s) linear infinite;
+}
+
+@keyframes at-border-trail-spin {
+    to { offset-distance: 100%; }
+}
+
+.stalker-meta-chip--fx-hover .at-border-trail__dot,
+.stalker-log-entry--fx-hover .at-glow {
+    animation-play-state: paused !important;
+}
+
+.stalker-meta-chip--fx-hover:hover .at-border-trail__dot,
+.stalker-log-entry--fx-hover:hover .at-glow {
+    animation-play-state: running !important;
+}
+
+/* Text shimmer — inline-block so shine overlays glyphs exactly */
+.at-text-shimmer {
+    position: relative;
+    display: inline-block;
+    white-space: nowrap;
+    line-height: 1.2;
+    vertical-align: baseline;
+}
+
+.at-text-shimmer__label {
+    position: relative;
+    z-index: 0;
+    display: inline;
+    line-height: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+}
+
+.at-text-shimmer__shine {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    pointer-events: none;
+    display: block;
+    white-space: nowrap;
+    line-height: inherit;
+    font: inherit;
+    font-weight: inherit;
+    font-size: inherit;
+    letter-spacing: inherit;
+    background-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        transparent 40%,
+        var(--at-shimmer-highlight, #fff) 50%,
+        transparent 60%,
+        transparent 100%
+    );
+    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    animation: at-shimmer var(--at-shimmer-duration, 1.65s) linear infinite;
+}
+
+.at-text-shimmer--subtle .at-text-shimmer__shine { animation-duration: 2s; }
+.at-text-shimmer--hover-only .at-text-shimmer__shine { animation-play-state: paused; }
+
+.stalker-meta-chip:hover .at-text-shimmer--hover-only .at-text-shimmer__shine,
+.stalker-sidebar-item:hover .at-text-shimmer--hover-only .at-text-shimmer__shine,
+.stalker-log-entry--fx-hover:hover .at-text-shimmer--hover-only .at-text-shimmer__shine {
+    animation-play-state: running;
+}
+
+@keyframes at-shimmer {
+    from { background-position: 120% center; }
+    to { background-position: -20% center; }
+}
+
+.stalker-sidebar-item__label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.2em;
+}
+
+.stalker-sidebar-item__shimmer {
+    display: inline-block;
+    line-height: 1.2;
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.stalker-meta-chip .at-text-shimmer {
+    display: inline-block;
+    max-width: 100%;
+}
+
+
+/* Potentially-invisible glow */
+.at-glow {
+    pointer-events: none;
+    position: absolute;
+    inset: -20%;
+    z-index: 0;
+    opacity: 0.22;
+    border-radius: inherit;
+}
+
+.at-glow--subtle {
+    opacity: 0.16;
+}
+
+.at-glow--pulse {
+    animation: at-glow-pulse 2.8s ease-in-out infinite;
+}
+
+.at-glow--hover-only {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.stalker-log-entry--fx-hover:hover .at-glow--hover-only {
+    opacity: 0.28;
+}
+
+@keyframes at-glow-pulse {
+    0%, 100% { opacity: 0.14; transform: scale(1); }
+    50% { opacity: 0.28; transform: scale(1.03); }
+}
+
+.stalker-log-entry > *:not(.at-glow) {
+    position: relative;
+    z-index: 1;
+}
+
+/* Profile spotlight border */
+.at-spotlight-border {
+    position: relative;
+    padding: 2px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.at-spotlight-border__inner {
+    position: relative;
+    z-index: 1;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.at-spotlight {
+    pointer-events: none;
+    position: absolute;
+    z-index: 0;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    filter: blur(8px);
+}
+
+.stalker-profile-card-spotlight {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+
+/* Carousel panels */
+.at-carousel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.at-carousel__panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.stalker-insights-carousel {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* Log card border trail (ongoing presence) */
+
+/* Changed-field brand trail */
+.stalker-changed-trail {
+    position: relative;
+    isolation: isolate;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.stalker-changed-trail--avatar {
+    display: inline-block;
+    border-radius: 50%;
+}
+
+.stalker-profile-card__bio--changed {
+    background-color: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 20%, transparent);
+    border-radius: 4px;
+    padding: 4px;
+    outline: 2px solid var(--at-brand, var(--brand-experiment, #5865f2));
+}
+
+/* Cursor spring orb */
+.at-cursor-spring {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 5;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    mix-blend-mode: screen;
+}
+
+/* Profile comparison glow */
+.stalker-profile-comparison {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+}
+
+
+/* Modal exit (Jump) */
+.stalker-history-root--exiting {
+    pointer-events: none;
+    will-change: opacity, transform;
+}
+
+/* Hide nested Discord scroller chrome flash inside main body */
+.stalker-main-body [class*="scrollerBase"],
+.stalker-main-body [class*="auto"],
+.stalker-log-list {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.stalker-main-body [class*="scrollerBase"]::-webkit-scrollbar,
+.stalker-log-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.stalker-main-body [class*="scrollerBase"]::-webkit-scrollbar-thumb,
+.stalker-log-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+}
+
+.stalker-main-body [class*="scrollerBase"]::-webkit-scrollbar-track,
+.stalker-log-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+
+
+/* Ongoing chip border trail (around the chip, not the card) */
+.stalker-meta-chip--trail {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    outline: 1.5px solid var(--at-trail-color, #23a559);
+    outline-offset: 0;
+}
+
+.stalker-meta-chip--trail.at-text-shimmer,
+.stalker-meta-chip--online.stalker-meta-chip--trail {
+    --at-trail-color: #23a559;
+    outline-color: #23a559;
+}
+.stalker-meta-chip--idle.stalker-meta-chip--trail {
+    --at-trail-color: #f0b232;
+    outline-color: #f0b232;
+}
+.stalker-meta-chip--dnd.stalker-meta-chip--trail {
+    --at-trail-color: #f23f43;
+    outline-color: #f23f43;
+}
+
+.stalker-meta-chip--trail .at-border-trail {
+    z-index: 0;
+    border-radius: inherit;
+}
+
+.stalker-meta-chip--trail .stalker-meta-chip__text,
+.stalker-meta-chip--trail .stalker-meta-chip__ongoing,
+.stalker-meta-chip--trail .at-text-shimmer {
+    position: relative;
+    z-index: 1;
+}
+
+
+/* Timeline zoom: smooth geometry only, no entrance replay */
+.stalker-timeline-seg {
+    transition: left 0.2s ease-out, width 0.2s ease-out;
+}
+
+
+/* Log card hover wash (Animated Background–style soft fill) */
+.stalker-log-entry::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    background: radial-gradient(
+        120% 80% at 20% 0%,
+        color-mix(in srgb, var(--at-card-hover, var(--at-brand, var(--brand-experiment, #5865f2))) 22%, transparent),
+        transparent 65%
+    );
+    border-radius: inherit;
+}
+
+.stalker-log-entry:hover::before {
+    opacity: 1;
+}
+
+.stalker-log-entry--hover-online { --at-card-hover: #23a559; }
+.stalker-log-entry--hover-idle { --at-card-hover: #f0b232; }
+.stalker-log-entry--hover-dnd { --at-card-hover: #f23f43; }
+.stalker-log-entry--hover-offline,
+.stalker-log-entry--hover-invisible { --at-card-hover: #80848e; }
+.stalker-log-entry--hover-brand { --at-card-hover: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2))); }
+
+/* Settings accordion (max-height measured in JS) */
+.at-accordion {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    pointer-events: none;
+}
+
+.at-accordion--open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.at-accordion__inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+.stalker-settings-accordion.at-accordion--open .stalker-settings-subpanel {
+    margin-top: 8px;
+}
+
+/* Switch / row micro interaction */
+.stalker-settings-switch-anim {
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.stalker-settings-row--on .stalker-settings-switch-anim {
+    transform: none;
+}
+
+.stalker-settings-card {
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stalker-settings-card:focus-within,
+.stalker-settings-row--on {
+    /* keep calm — brand accent on open rows via border */
+}
+
+.stalker-settings-chip {
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.stalker-settings-chip:active {
+    transform: scale(0.96);
+}
+
+.stalker-settings-chip--on {
+    border-color: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 45%, transparent);
+    background: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 16%, transparent);
+}
+
+.stalker-settings-chip__box--on {
+    background: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2)));
+    border-color: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2)));
+}
+
+/* Theme settings shell with brand tokens (same as tracker islands) */
+.stalker-settings-root {
+    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
+}
+
+.stalker-settings-card {
+    background: var(--at-bg-tertiary, var(--background-tertiary, #1e1f22));
+    border: 1px solid var(--background-modifier-accent, rgba(255,255,255,0.06));
+}
+
+.stalker-settings-subpanel {
+    border-left: 2px solid color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 45%, transparent);
+    padding-left: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stalker-main-body-anim--enter,
+    .at-border-trail__dot,
+    .at-text-shimmer,
+    .at-glow--pulse {
+        animation: none !important;
+    }
+
+    .at-seg__pill {
+        transition: none !important;
+    }
+
+    .at-glow,
+    .at-border-trail,
+    .at-spotlight,
+    .at-cursor-spring,
+    .at-text-shimmer__shine {
+        display: none !important;
+    }
+
+    .stalker-timeline-seg--morph,
+    .stalker-timeline-inner--zoom {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .stalker-log-entry:hover {
+        transform: none;
     }
 }

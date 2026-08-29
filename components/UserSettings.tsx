@@ -5,6 +5,7 @@ import { FormSwitchCompat } from "@components/FormSwitch";
 import { ModalCloseButton, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
 import { GuildStore, ScrollerThin, Text, useState } from "@webpack/common";
 
+import { Accordion } from "../lib/motion-primitives";
 import { getUiModeClass, settings, type ScreenshotRedactMode } from "../settings";
 import { getUserConfig, persistUserConfig } from "../store";
 import { UserStalkerConfig } from "../types";
@@ -29,8 +30,8 @@ function SettingRowWithNotification({
     onNotifyChange: (value: boolean) => void;
 }) {
     return (
-        <div className="stalker-settings-row">
-            <div className="stalker-settings-row__main">
+        <div className={`stalker-settings-row${logValue ? " stalker-settings-row--on" : ""}`}>
+            <div className="stalker-settings-row__main stalker-settings-switch-anim">
                 <FormSwitchCompat
                     value={logValue}
                     onChange={onLogChange}
@@ -274,7 +275,7 @@ export function UserStalkerSettingsModal({
                                         onNotifyChange={value => updateConfig("notifyPresenceChanges", value)}
                                     />
 
-                                    {config.notifyPresenceChanges && (
+                                    <Accordion open={!!config.logPresenceChanges && !!config.notifyPresenceChanges} className="stalker-settings-accordion">
                                         <div className="stalker-settings-subpanel">
                                             <Text variant="text-xs/bold" className="stalker-settings-subpanel__label">Notify on status</Text>
                                             <div className="stalker-settings-chips">
@@ -301,7 +302,7 @@ export function UserStalkerSettingsModal({
                                                 Mobile Online → Offline without Idle often means Invisible
                                             </Text>
                                         </div>
-                                    )}
+                                    </Accordion>
                                 </div>
 
                                 {/* Profile */}
@@ -315,7 +316,7 @@ export function UserStalkerSettingsModal({
                                         onNotifyChange={value => updateConfig("notifyProfileChanges", value)}
                                     />
 
-                                    {config.notifyProfileChanges && (
+                                    <Accordion open={!!config.logProfileChanges && !!config.notifyProfileChanges} className="stalker-settings-accordion">
                                         <div className="stalker-settings-subpanel">
                                             <Text variant="text-xs/bold" className="stalker-settings-subpanel__label">Notify on changes</Text>
                                             <div className="stalker-settings-chips">
@@ -339,7 +340,7 @@ export function UserStalkerSettingsModal({
                                                 </NotifyChip>
                                             </div>
                                         </div>
-                                    )}
+                                    </Accordion>
                                 </div>
 
                                 {/* Messages */}
@@ -353,7 +354,7 @@ export function UserStalkerSettingsModal({
                                         onNotifyChange={value => updateConfig("notifyMessages", value)}
                                     />
 
-                                    {(config.logMessages || config.notifyMessages) && (
+                                    <Accordion open={!!(config.logMessages || config.notifyMessages)} className="stalker-settings-accordion">
                                         <div className="stalker-settings-subpanel">
                                             <Text variant="text-xs/bold" className="stalker-settings-subpanel__label">Server filtering</Text>
                                             <div className="stalker-settings-radios">
@@ -411,7 +412,68 @@ export function UserStalkerSettingsModal({
                                                 </div>
                                             )}
                                         </div>
-                                    )}
+                                    </Accordion>
+                                </div>
+                            </section>
+
+                            <section className="stalker-settings-section">
+                                <div className="stalker-settings-section__head">
+                                    <Text variant="text-sm/bold" className="stalker-settings-section__title">UI Animations</Text>
+                                    <Text variant="text-xs/normal" className="stalker-settings-section__note">
+                                        Override plugin animation settings when viewing this user. Continuous mode (subtle / always / hover) stays global in plugin settings.
+                                    </Text>
+                                </div>
+
+                                <div className="stalker-settings-card">
+                                    <div className="stalker-settings-radios">
+                                        {([
+                                            ["inherit", "Use plugin defaults"],
+                                            ["off", "Force static (no animations)"],
+                                            ["custom", "Custom for this user"],
+                                        ] as const).map(([mode, label]) => (
+                                            <label key={mode} className="stalker-settings-radio">
+                                                <input
+                                                    type="radio"
+                                                    checked={(config.animOverride ?? "inherit") === mode}
+                                                    onChange={() => updateConfig("animOverride", mode)}
+                                                />
+                                                <Text variant="text-sm/normal">{label}</Text>
+                                            </label>
+                                        ))}
+                                    </div>
+
+                                    <Accordion open={(config.animOverride ?? "inherit") === "custom"} className="stalker-settings-accordion">
+                                        <div className="stalker-settings-subpanel">
+                                            <FormSwitchCompat
+                                                value={config.animLists !== false}
+                                                onChange={v => updateConfig("animLists", v)}
+                                                note="Log list entrance + section/day panel fade"
+                                            >
+                                                Lists & panel swap
+                                            </FormSwitchCompat>
+                                            <FormSwitchCompat
+                                                value={config.animFilters !== false}
+                                                onChange={v => updateConfig("animFilters", v)}
+                                                note="Sliding pill on platform filters / insights tabs"
+                                            >
+                                                Filter segmented control
+                                            </FormSwitchCompat>
+                                            <FormSwitchCompat
+                                                value={config.animStatusFx !== false}
+                                                onChange={v => updateConfig("animStatusFx", v)}
+                                                note="Ongoing chip trail/shimmer + potentially-invisible glow"
+                                            >
+                                                Status effects
+                                            </FormSwitchCompat>
+                                            <FormSwitchCompat
+                                                value={config.animProfileSpotlight !== false}
+                                                onChange={v => updateConfig("animProfileSpotlight", v)}
+                                                note="Spotlight border on profile before/after preview"
+                                            >
+                                                Profile spotlight
+                                            </FormSwitchCompat>
+                                        </div>
+                                    </Accordion>
                                 </div>
                             </section>
 
@@ -432,7 +494,7 @@ export function UserStalkerSettingsModal({
                                         Notify on Typing
                                     </FormSwitchCompat>
 
-                                    {config.notifyTyping && (
+                                    <Accordion open={!!config.notifyTyping} className="stalker-settings-accordion">
                                         <div className="stalker-settings-subpanel">
                                             <div className="stalker-settings-inline">
                                                 <Text variant="text-sm/semibold">Conversation window</Text>
@@ -450,7 +512,7 @@ export function UserStalkerSettingsModal({
                                                 Skip typing pings if you’ve recently messaged this user
                                             </Text>
                                         </div>
-                                    )}
+                                    </Accordion>
                                 </div>
                             </section>
                         </div>

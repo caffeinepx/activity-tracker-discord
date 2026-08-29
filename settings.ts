@@ -18,6 +18,9 @@ export type ScreenshotRedactMode = "redact" | "blur" | "blackout";
  */
 export type UiMode = "customThemed" | "native";
 
+/** How continuous FX (trail / shimmer / glow) run while History is open. */
+export type AnimContinuousMode = "subtle" | "always" | "hover";
+
 export const settings = definePluginSettings({
     whitelistedIds: {
         default: "",
@@ -69,6 +72,41 @@ export const settings = definePluginSettings({
         default: false,
         type: OptionType.BOOLEAN,
         description: "Enable debug logging"
+    },
+    enableAnimations: {
+        default: true,
+        type: OptionType.BOOLEAN,
+        description: "Master switch for Activity Tracker UI animations"
+    },
+    animLists: {
+        default: true,
+        type: OptionType.BOOLEAN,
+        description: "Animate log list entrance and section/day panel swaps"
+    },
+    animFilters: {
+        default: true,
+        type: OptionType.BOOLEAN,
+        description: "Sliding pill on platform filters and insights tabs"
+    },
+    animStatusFx: {
+        default: true,
+        type: OptionType.BOOLEAN,
+        description: "Ongoing chip border trail / shimmer and potentially-invisible glow"
+    },
+    animProfileSpotlight: {
+        default: true,
+        type: OptionType.BOOLEAN,
+        description: "Spotlight border on profile change before/after preview"
+    },
+    animContinuousMode: {
+        default: "subtle" as AnimContinuousMode,
+        type: OptionType.SELECT,
+        description: "How continuous effects (trail, shimmer, glow) run",
+        options: [
+            { label: "Subtle — slow, pause when off-screen (recommended)", value: "subtle", default: true },
+            { label: "Always — run while History is open", value: "always" },
+            { label: "Hover — only while hovering the row / chip / card", value: "hover" },
+        ]
     }
 });
 

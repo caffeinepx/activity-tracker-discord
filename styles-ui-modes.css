@@ -130,21 +130,32 @@
     color: var(--at-text-strong) !important;
 }
 
-.stalker-ui-custom-themed .stalker-platform-chip {
-    background: var(--at-bg-secondary) !important;
+/* Segmented platform track — transparent chips, brand pill underneath */
+.stalker-ui-custom-themed .stalker-platform-seg {
+    background: var(--at-bg-tertiary) !important;
     border-color: var(--at-border) !important;
-    color: var(--at-interactive) !important;
 }
 
-.stalker-ui-custom-themed .stalker-platform-chip:hover {
-    background: var(--at-bg-mod-hover) !important;
-    color: var(--at-interactive-hover) !important;
+.stalker-ui-custom-themed .stalker-platform-seg .stalker-platform-chip {
+    background: transparent !important;
+    border-color: transparent !important;
+    color: var(--at-text-muted) !important;
 }
 
-.stalker-ui-custom-themed .stalker-platform-chip--active {
-    background: var(--at-brand) !important;
-    border-color: var(--at-brand) !important;
-    color: var(--white-500, #fff) !important;
+.stalker-ui-custom-themed .stalker-platform-seg .stalker-platform-chip:hover {
+    background: transparent !important;
+    color: var(--at-text-strong) !important;
+}
+
+.stalker-ui-custom-themed .stalker-platform-seg .stalker-platform-chip--active {
+    background: transparent !important;
+    border-color: transparent !important;
+    color: var(--at-text-strong) !important;
+}
+
+.stalker-ui-custom-themed .stalker-platform-filters__pill {
+    background: color-mix(in srgb, var(--at-brand) 35%, var(--at-bg-secondary)) !important;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-brand) 40%, transparent) !important;
 }
 
 .stalker-ui-custom-themed .stalker-log-entry {
@@ -237,9 +248,39 @@
     color: var(--at-text-strong) !important;
 }
 
+.stalker-ui-custom-themed .stalker-user-filter__btn--active {
+    border-color: color-mix(in srgb, var(--at-brand) 55%, transparent) !important;
+    background: color-mix(in srgb, var(--at-brand) 18%, transparent) !important;
+}
+
 .stalker-ui-custom-themed .stalker-user-filter__menu {
     background: var(--at-bg-floating) !important;
-    border-color: var(--at-border-strong) !important;
+    border-color: color-mix(in srgb, var(--at-brand) 35%, var(--at-border)) !important;
+    box-shadow: var(--at-elevation, 0 8px 24px rgba(0,0,0,0.4)) !important;
+}
+
+.stalker-ui-custom-themed .stalker-user-filter__action:hover {
+    background: color-mix(in srgb, var(--at-brand) 28%, transparent) !important;
+    color: var(--at-text-strong) !important;
+}
+
+.stalker-ui-custom-themed .stalker-user-filter__row:hover {
+    background: var(--at-bg-mod-hover) !important;
+}
+
+.stalker-ui-custom-themed .stalker-user-filter__row--on {
+    background: color-mix(in srgb, var(--at-brand) 16%, transparent) !important;
+}
+
+.stalker-ui-custom-themed .stalker-user-filter__check--on {
+    background: var(--at-brand) !important;
+    border-color: var(--at-brand) !important;
+    color: #fff !important;
+}
+
+.stalker-ui-custom-themed .stalker-settings-card {
+    background: var(--at-bg-tertiary) !important;
+    border-color: var(--at-border) !important;
 }
 
 /* Soften dark-only force text in theme-dark overrides when themed mode is on */
@@ -390,22 +431,36 @@
     color: var(--at-text-strong) !important;
 }
 
-.stalker-ui-native .stalker-platform-chip {
+.stalker-ui-native .stalker-platform-seg {
+    background: var(--at-bg-tertiary) !important;
+    border-color: var(--at-border) !important;
+}
+
+.stalker-ui-native .stalker-platform-seg .stalker-platform-chip {
     border-radius: var(--at-radius) !important;
-    border: 1px solid var(--at-border) !important;
-    background: var(--at-bg-mod-accent) !important;
-    color: var(--at-interactive) !important;
+    border: none !important;
+    background: transparent !important;
+    color: var(--at-text-muted) !important;
 }
 
-.stalker-ui-native .stalker-platform-chip:hover {
-    background: var(--at-bg-mod-hover) !important;
-    color: var(--at-interactive-hover) !important;
+.stalker-ui-native .stalker-platform-seg .stalker-platform-chip:hover {
+    background: transparent !important;
+    color: var(--at-text-strong) !important;
 }
 
-.stalker-ui-native .stalker-platform-chip--active {
-    background: var(--at-brand) !important;
+.stalker-ui-native .stalker-platform-seg .stalker-platform-chip--active {
+    background: transparent !important;
     border-color: transparent !important;
-    color: var(--white-500, #fff) !important;
+    color: var(--at-text-strong) !important;
+}
+
+.stalker-ui-native .stalker-platform-filters__pill {
+    background: color-mix(in srgb, var(--at-brand) 35%, var(--at-bg-secondary)) !important;
+}
+
+.stalker-ui-native .stalker-settings-card {
+    background: var(--at-bg-tertiary) !important;
+    border-color: var(--at-border) !important;
 }
 
 .stalker-ui-native .stalker-modal-title,
@@ -478,8 +533,18 @@
 
 .stalker-ui-native .stalker-user-filter__menu {
     background: var(--background-floating, var(--at-bg-floating)) !important;
-    border-color: var(--at-border) !important;
+    border-color: color-mix(in srgb, var(--at-brand) 35%, var(--at-border)) !important;
     border-radius: var(--at-radius) !important;
+}
+
+.stalker-ui-native .stalker-user-filter__row--on {
+    background: color-mix(in srgb, var(--at-brand) 16%, transparent) !important;
+}
+
+.stalker-ui-native .stalker-user-filter__check--on {
+    background: var(--at-brand) !important;
+    border-color: var(--at-brand) !important;
+    color: #fff !important;
 }
 
 .stalker-ui-native .stalker-timeline-row__label,

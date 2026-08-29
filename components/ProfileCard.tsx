@@ -3,6 +3,8 @@
 import { findByCodeLazy, findByPropsLazy } from "@webpack";
 import { Tooltip, useEffect, useState } from "@webpack/common";
 
+import { getEffectiveAnimConfig } from "../lib/anim-config";
+import { BorderTrail, SpotlightBorder } from "../lib/motion-primitives";
 import {
     cdnProfileAssetUrl,
     getProfileChangeLabel,
@@ -334,12 +336,15 @@ export function ProfileCard({
     label,
     changedFields,
     referenceSnapshot,
+    spotlight = false,
 }: {
     snapshot: ProfileSnapshot;
     userId: string;
     label: string;
     changedFields?: string[];
     referenceSnapshot?: ProfileSnapshot;
+    /** Pointer-follow spotlight border (profile change preview). */
+    spotlight?: boolean;
 }) {
     const bannerColor = snapshot.banner_color ?? null;
     const avatarDecorationUrl = snapshot.avatarDecorationData
@@ -387,7 +392,7 @@ export function ProfileCard({
     const friendCount = snapshot.mutual_friends_count ?? snapshot.mutual_friends?.length ?? 0;
     const guildCount = snapshot.mutual_guilds_count ?? snapshot.mutual_guilds?.length ?? 0;
 
-    return (
+    const card = (
         <div
             className={[
                 "stalker-profile-card",
@@ -421,6 +426,7 @@ export function ProfileCard({
                 </div>
             )}
 
+            <ChangedTrail active={isChanged("banner") || isChanged("banner_color")}>
             <div
                 className="stalker-profile-card__banner-section"
                 style={isChanged("banner") || isChanged("banner_color")
@@ -433,6 +439,7 @@ export function ProfileCard({
                     bannerColor={bannerColor}
                 />
 
+                <ChangedTrail active={isChanged("avatar") || isChanged("avatarDecoration")} className="stalker-changed-trail--avatar">
                 <div
                     className="stalker-profile-card__avatar-container"
                     style={isChanged("avatar") || isChanged("avatarDecoration")
@@ -452,6 +459,7 @@ export function ProfileCard({
                         />
                     )}
                 </div>
+                </ChangedTrail>
 
                 {showCustomStatus && (
                     <div
@@ -484,11 +492,13 @@ export function ProfileCard({
                     </div>
                 )}
             </div>
+            </ChangedTrail>
 
             <div
                 className="stalker-profile-card__body"
                 style={hexes ? { background: `linear-gradient(180deg, ${hexes[0]}cc 0%, ${hexes[1]}ee 100%)` } : undefined}
             >
+                <ChangedTrail active={isChanged("nameplate") || isChanged("profile_effect") || isChanged("theme_colors")}>
                 <div
                     className={[
                         "stalker-profile-card__nameplate",
@@ -539,28 +549,29 @@ export function ProfileCard({
                         </div>
                     </div>
                 </div>
+                </ChangedTrail>
 
                 {showDivider && <div className="stalker-profile-card__divider" />}
 
                 {showBio && (
                     <div className="stalker-profile-card__section">
                         <div className="stalker-profile-card__section-title">About Me</div>
-                        <div
-                            className="stalker-profile-card__bio"
-                            style={isChanged("bio")
-                                ? { backgroundColor: "color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 20%, transparent)", borderRadius: "4px", padding: "4px" }
-                                : undefined}
-                        >
-                            {snapshot.bio
-                                ? <BioContent bio={snapshot.bio} />
-                                : <i style={{ opacity: 0.5 }}>None</i>}
-                        </div>
+                        <ChangedTrail active={isChanged("bio")}>
+                            <div
+                                className={`stalker-profile-card__bio${isChanged("bio") ? " stalker-profile-card__bio--changed" : ""}`}
+                            >
+                                {snapshot.bio
+                                    ? <BioContent bio={snapshot.bio} />
+                                    : <i style={{ opacity: 0.5 }}>None</i>}
+                            </div>
+                        </ChangedTrail>
                     </div>
                 )}
 
                 {showConnections && (
                     <div className="stalker-profile-card__section">
                         <div className="stalker-profile-card__section-title">Connections</div>
+                        <ChangedTrail active={isChanged("connected_accounts")}>
                         <div
                             className={[
                                 "stalker-profile-card__connections",
@@ -600,12 +611,14 @@ export function ProfileCard({
                                 <div className="stalker-profile-card__mutual-empty">None</div>
                             )}
                         </div>
+                        </ChangedTrail>
                     </div>
                 )}
 
                 {showMutuals && (
                     <div className="stalker-profile-card__section">
                         <div className="stalker-profile-card__section-title">Mutuals</div>
+                        <ChangedTrail active={isChanged("mutual_friends_count") || isChanged("mutual_guilds") || isChanged("mutual_guilds_count")}>
                         <div
                             className="stalker-profile-card__mutuals"
                             style={isChanged("mutual_friends_count") || isChanged("mutual_guilds") || isChanged("mutual_guilds_count")
@@ -623,14 +636,40 @@ export function ProfileCard({
                                 items={(snapshot.mutual_guilds ?? []).map(guildChip)}
                             />
                         </div>
+                        </ChangedTrail>
                     </div>
                 )}
             </div>
         </div>
     );
+
+    if (!spotlight) return card;
+    return (
+        <SpotlightBorder enabled className="stalker-profile-card-spotlight">
+            {card}
+        </SpotlightBorder>
+    );
+}
+
+/** Brand-colored border trail around a changed field region. */
+function ChangedTrail({ active, children, className }: { active: boolean; children: any; className?: string; }) {
+    if (!active) return children;
+    return (
+        <div className={`stalker-changed-trail ${className ?? ""}`.trim()}>
+            <BorderTrail
+                color="var(--at-brand, var(--brand-experiment, #5865f2))"
+                size={28}
+                duration={4}
+                mode="subtle"
+            />
+            {children}
+        </div>
+    );
 }
 
 function ProfileChangeTooltip({ profileChanges, userId }: { profileChanges: ProfileChanges; userId: string; }) {
+    const anim = getEffectiveAnimConfig(userId);
+    const useSpot = anim.profileSpotlight;
     return (
         <div className="stalker-profile-comparison">
             <ProfileCard
@@ -639,6 +678,7 @@ function ProfileChangeTooltip({ profileChanges, userId }: { profileChanges: Prof
                 label="Before"
                 changedFields={profileChanges.changedFields}
                 referenceSnapshot={profileChanges.after}
+                spotlight={useSpot}
             />
             <div className="stalker-profile-comparison__arrow">
                 <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor">
@@ -651,6 +691,7 @@ function ProfileChangeTooltip({ profileChanges, userId }: { profileChanges: Prof
                 label="After"
                 changedFields={profileChanges.changedFields}
                 referenceSnapshot={profileChanges.before}
+                spotlight={useSpot}
             />
         </div>
     );

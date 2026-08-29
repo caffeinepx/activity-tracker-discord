@@ -228,5 +228,16 @@ export interface UserStalkerConfig {
     notifyBio?: boolean;
     notifyPronouns?: boolean;
     notifyGlobalName?: boolean;
+    /**
+     * UI animation override for this user:
+     * - inherit: use plugin settings (default)
+     * - off: force static UI when viewing this user
+     * - custom: use animLists / animFilters / animStatusFx / animProfileSpotlight below
+     */
+    animOverride?: "inherit" | "off" | "custom";
+    animLists?: boolean;
+    animFilters?: boolean;
+    animStatusFx?: boolean;
+    animProfileSpotlight?: boolean;
 }
 

@@ -66,6 +66,7 @@ import {
     isPotentiallyInvisibleTransition,
     logger,
     removeFromWhitelist,
+    resolveAccentBannerColor,
     summarizeClientStatus,
     updateMobileOnlineCandidate
 } from "./utils";
@@ -172,7 +173,7 @@ async function stalkUser(id: string) {
                     global_name: (u as any).global_name ?? (u as any).globalName ?? null,
                     bio: userProfile.bio ?? null,
                     banner,
-                    banner_color: (userProfile as any).bannerColor ?? (u as any).banner_color ?? (u as any).bannerColor ?? null,
+                    banner_color: resolveAccentBannerColor(u, userProfile),
                     avatarDecoration: cosmetics.avatarDecoration,
                     avatarDecorationData: cosmetics.avatarDecorationData,
                     customStatus,
@@ -408,7 +409,7 @@ export default definePlugin({
                     global_name: (cur as any).global_name ?? (cur as any).globalName ?? null,
                     bio: profileData.bio ?? null,
                     banner: currentBanner,
-                    banner_color: profileData.banner_color ?? (cur as any).banner_color ?? (cur as any).bannerColor ?? null,
+                    banner_color: resolveAccentBannerColor(cur, profileData) ?? resolveAccentBannerColor(cur, userProfile),
                     avatarDecoration: cosmetics.avatarDecoration,
                     avatarDecorationData: cosmetics.avatarDecorationData,
                     connected_accounts: connectedAccounts,

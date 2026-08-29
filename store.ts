@@ -16,6 +16,7 @@ import {
     getPlatformLabel,
     logger,
     pickEffectOverlayUrl,
+    resolveAccentBannerColor,
     resolveProfileEffectPreview,
     statusMatchesNotifyToggle,
 } from "./utils";
@@ -314,7 +315,12 @@ const DEFAULT_USER_CONFIG: Omit<UserStalkerConfig, "userId"> = {
     notifyBanner: true,
     notifyBio: true,
     notifyPronouns: true,
-    notifyGlobalName: true
+    notifyGlobalName: true,
+    animOverride: "inherit",
+    animLists: true,
+    animFilters: true,
+    animStatusFx: true,
+    animProfileSpotlight: true,
 };
 export const presenceLogListeners = new Set<(logs: PresenceLogEntry[]) => void>();
 export let presenceLogs: PresenceLogEntry[] = [];
@@ -757,7 +763,8 @@ export function captureProfileSnapshot(user: any, profileStore?: any, activities
     const profile = profileStore?.getUserProfile?.(user.id);
     const avatar = user.avatar ?? null;
     const banner = profile ? (profile.banner ?? user.banner ?? null) : undefined;
-    const banner_color = profile ? (profile.bannerColor ?? (user as any).banner_color ?? (user as any).bannerColor ?? null) : undefined;
+    // Non-Nitro solid banner uses accent_color; Nitro may set bannerColor.
+    const banner_color = resolveAccentBannerColor(user, profile) ?? undefined;
     const customStatusActivity = activities?.find(act => act.type === 4);
     // Text may be null for emoji-only custom statuses — still a real status
     const customStatus = customStatusActivity

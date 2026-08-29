@@ -66,6 +66,18 @@ A Vencord / Equicord plugin that logs presence, activity, profile changes, and m
 1. Custom UI + theme colors (default)
 2. Full Discord-native UI (theme compatibility)
 
+**Motion / UI polish**
+- Motion-based animations adapted for Equicord (lists, filters, chips, settings)
+- Plugin settings: master switch, per-category toggles, continuous mode (`subtle` / `always` / `hover`)
+- Per-user animation overrides in tracker user settings
+- Segmented platform filter control (sliding pill, themed with brand colors)
+- Ongoing presence chips: border trail + text shimmer
+- Potentially-invisible row glow
+- Profile-change preview: brand trail on changed fields
+- Soft status/brand hover wash on log cards
+- Settings sub-panels accordion when logging/notify toggles flip
+- Non-Nitro solid banner accent color (`accentColor` / `bannerColor`) when no banner image
+
 ---
 
 ## Previews
@@ -100,6 +112,16 @@ A Vencord / Equicord plugin that logs presence, activity, profile changes, and m
 ---
 
 ## Changelog
+
+### 2026-08-28 — Animation overhaul
+- Added motion-primitives–style animations via the `motion` package (Equicord-safe adapters)
+- Plugin + per-user animation settings (lists, filters, status FX, profile spotlight, continuous mode)
+- Segmented platform filters with brand-themed sliding pill
+- Ongoing chip trail/shimmer, invisible-row glow, profile changed-field trails
+- Log card hover washes (status-colored on presence; brand elsewhere)
+- Settings accordion for nested notify/filter/anim panels
+- Non-Nitro solid banner color from Discord accent / banner color
+- Jump-to-message closes the history modal with a short exit animation
 
 ### 2026-08-22 — Profile preview revamp, asset archive, platforms & mutuals
 - Local avatar / banner / profile-effect archive beside logs (`assets/{userId}/…`)

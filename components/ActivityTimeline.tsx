@@ -1,5 +1,6 @@
 import { Text, Tooltip, UserStore, useEffect, useMemo, useState } from "@webpack/common";
 
+import { SegmentedControl } from "../lib/motion-primitives";
 import type { ScreenshotRedactMode } from "../settings";
 import { PresenceLogEntry } from "../types";
 import {
@@ -263,7 +264,7 @@ function formatClock(ts: number) {
     }
 }
 
-function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function StatCard({ label, value, hint }: { label: string; value: string; hint?: string; }) {
     return (
         <div className="stalker-stat-card">
             <div className="stalker-stat-card__value">{value}</div>
@@ -300,14 +301,11 @@ function TimelineRow({
                 className="stalker-timeline-row__track"
                 style={{
                     width: trackW,
-                    // Keep hour grid lines in sync with zoom
-                    /* cheap hour ticks — avoid repeating-linear-gradient paint cost */
                     backgroundImage: "none",
                 }}
             >
                 {segments.map((seg, i) => {
                     const left = ((seg.start - dayStart) / DAY_MS) * 100;
-                    // Min width in % scales with zoom so short blips stay visible
                     const minPct = Math.max(0.15, (3 / trackW) * 100);
                     const width = Math.max(((seg.end - seg.start) / DAY_MS) * 100, minPct);
                     const color = STATUS_COLORS[normStatus(seg.status)] ?? STATUS_COLORS.online;
@@ -427,6 +425,7 @@ export function ActivityInsightsPanel({
     dayLabel,
     screenshotMode = false,
     redactMode = "redact",
+    animFilters = true,
 }: {
     userId: string | null;
     dayLogs: PresenceLogEntry[];
@@ -435,6 +434,8 @@ export function ActivityInsightsPanel({
     dayLabel: string;
     screenshotMode?: boolean;
     redactMode?: ScreenshotRedactMode;
+    /** Sliding pill on Timeline / Stats tabs */
+    animFilters?: boolean;
 }) {
     const [tab, setTab] = useState<"timeline" | "stats">("timeline");
     const [zoom, setZoom] = useState(ZOOM_DEFAULT);
@@ -570,9 +571,15 @@ export function ActivityInsightsPanel({
                         </select>
                     )}
                 </div>
-                <div className="stalker-insights-tabs">
+                <SegmentedControl
+                    className="stalker-insights-tabs"
+                    activeId={tab}
+                    enabled={animFilters}
+                    pillClassName="stalker-insights-tabs__pill"
+                >
                     <button
                         type="button"
+                        data-at-seg="timeline"
                         className={`stalker-insights-tab${tab === "timeline" ? " stalker-insights-tab--active" : ""}`}
                         onClick={() => setTab("timeline")}
                     >
@@ -580,12 +587,13 @@ export function ActivityInsightsPanel({
                     </button>
                     <button
                         type="button"
+                        data-at-seg="stats"
                         className={`stalker-insights-tab${tab === "stats" ? " stalker-insights-tab--active" : ""}`}
                         onClick={() => setTab("stats")}
                     >
                         Stats
                     </button>
-                </div>
+                </SegmentedControl>
             </div>
 
             {tab === "timeline" ? (
@@ -644,7 +652,10 @@ export function ActivityInsightsPanel({
                     ) : null}
 
                     <div className="stalker-timeline-scroll">
-                        <div className="stalker-timeline-inner" style={{ width: timelineWidth + LABEL_W }}>
+                        <div
+                            className="stalker-timeline-inner"
+                            style={{ width: timelineWidth + LABEL_W }}
+                        >
                             <div className="stalker-timeline-hours">
                                 <div className="stalker-timeline-hours__spacer" style={{ width: LABEL_W }} />
                                 <div className="stalker-timeline-hours__rail" style={{ width: timelineWidth }}>
