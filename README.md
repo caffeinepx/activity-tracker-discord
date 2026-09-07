@@ -4,7 +4,7 @@ A Vencord / Equicord plugin that logs presence, activity, profile changes, and m
 
 > **Maintained by** Scarlett 🎀 and Grok <img src="./assets/grok-mark-light.svg#gh-light-mode-only" alt="Grok" height="16" /><img src="./assets/grok-mark-dark.svg#gh-dark-mode-only" alt="Grok" height="16" />  
 > **This is a fork** of [Ondra-D/vencord-activity-tracker](https://github.com/Ondra-D/vencord-activity-tracker).  
-> Original plugin by **Ondra_D** — this fork keeps the core tracking logic and heavily improves the UI + adds many quality-of-life features.
+> Original plugin by **Ondra_D**. This fork keeps the core tracking logic and heavily improves the UI + adds many quality-of-life features.
 
 ---
 
@@ -12,7 +12,7 @@ A Vencord / Equicord plugin that logs presence, activity, profile changes, and m
 
 ![Main UI](./assets/new/MainUI.png)
 
-*Completely redesigned island-style history UI with profile cosmetics, multi-platform tracking, day timeline, and more.*
+*Completely redesigned UI with tracking profile cosmetics, multi-platform tracking, day timeline, and more.*
 
 ---
 
@@ -24,59 +24,39 @@ A Vencord / Equicord plugin that logs presence, activity, profile changes, and m
 ### What this fork adds
 
 **History UI**
-- Island layout (sidebar + main panel)
-- Separate views for Presence, Profile, Messages, and Rich Presence
+- New layout
 - Day-by-day navigation
-- Platform filter (Desktop / Mobile / Web / Console / VR)
-- Live platform indicators
-- Overall user filter (toolbar eye multi-select)
-- Per-user or combined history
-- Day timeline + stats charts
+- Extra Platform filters (Desktop, Mobile, Web (Core) + Console / VR)
+- Live Platform Indicators
+- Per-user or Combined history
+- Day timeline + Stats charts
 
 **Screenshot Mode**
 - Redact / Blur / Black out identities
-- Applies to history, timeline, stats, and settings
 
 **Presence intelligence**
-- Platform-specific timings and duration chips (incl. Console + VR)
+- Platform-specific timings and duration chips
 - Platform-aware notifications
-- “Potentially invisible” mobile detection
+- “Potentially invisible” mobile detection (Extra Suggestions Welcome, This one I knew myself)
 
 **Toolbar & Context Menu**
 - Eye button in the channel toolbar (Equicord)
 - Distinct icon when in a tracked user’s DM
-- Cleaner context menu labels + icons
 
 **Profile & Cosmetics**
-- Activity Tracker section on user profiles
-- Sidebar cosmetics island (banner, avatar decoration, nameplate, theme colors, effect shimmer)
-- Profile-change hover preview: thicker theme border, nameplate-behind-name, deco on PFP only
-- Profile effect overlay from Discord shop media (archived locally)
+- Tracks user profiles (banner, avatar decoration, nameplate, theme colors)
+- Profile-change hover preview
 - Mutual friends/servers chips + connection platform icons
-- Bio custom emoji + `<t:…>` timestamps; custom status emoji logged + shown
-- Solid banner color fallback (no rainbow default)
+- Tracking Bio Changes + Custom status
 
 **Log safety**
 - Append-only desktop logs (no more wiping history)
 - Import / Export (export is per-user)
-- Loads both new and legacy log folders
 - Local avatar/banner/effect archive under `{logsDir}/assets/{userId}/` (jsonl stays hash-only)
-
-**UI Style Modes**
-1. Custom UI + theme colors (default)
-2. Full Discord-native UI (theme compatibility)
 
 **Motion / UI polish**
 - Motion-based animations adapted for Equicord (lists, filters, chips, settings)
-- Plugin settings: master switch, per-category toggles, continuous mode (`subtle` / `always` / `hover`)
-- Per-user animation overrides in tracker user settings
-- Segmented platform filter control (sliding pill, themed with brand colors)
-- Ongoing presence chips: border trail + text shimmer
-- Potentially-invisible row glow
-- Profile-change preview: brand trail on changed fields
-- Soft status/brand hover wash on log cards
-- Settings sub-panels accordion when logging/notify toggles flip
-- Non-Nitro solid banner accent color (`accentColor` / `bannerColor`) when no banner image
+- Just tons of nice animations overall (toggleable)
 
 ---
 
