@@ -2,7 +2,7 @@
 import { classNameFactory } from "@api/Styles";
 import { Button } from "@components/Button";
 import { ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
-import { GuildStore, NavigationRouter, PresenceStore, ScrollerThin, Text, Tooltip, useEffect, useMemo, UserStore, useState } from "@webpack/common";
+import { GuildStore, NavigationRouter, PresenceStore, Text, Tooltip, useEffect, useMemo, UserStore, useState } from "@webpack/common";
 
 import { getEffectiveAnimConfig } from "../lib/anim-config";
 import {
@@ -1047,7 +1047,8 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                 });
 
         return (
-            <ScrollerThin className="stalker-log-list">
+            // Discord's ScrollerThin renders null when its webpack finder misses after a client update.
+            <div className="stalker-log-list">
                 {anim.lists && items.length <= 24 ? (
                     <AnimatedGroup
                         className="stalker-log-list-anim"
@@ -1062,7 +1063,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                 ) : (
                     <div className="stalker-log-list-anim">{rows}</div>
                 )}
-            </ScrollerThin>
+            </div>
         );
     };
 

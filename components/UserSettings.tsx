@@ -3,7 +3,7 @@ import { classNameFactory } from "@api/Styles";
 import { Button } from "@components/Button";
 import { FormSwitchCompat } from "@components/FormSwitch";
 import { ModalCloseButton, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
-import { GuildStore, ScrollerThin, Text, useState } from "@webpack/common";
+import { GuildStore, Text, useState } from "@webpack/common";
 
 import { Accordion } from "../lib/motion-primitives";
 import { getUiModeClass, settings, type ScreenshotRedactMode } from "../settings";
@@ -118,7 +118,7 @@ function ServerSelectorModal({ modalProps, currentList, onUpdate }: { modalProps
                         className="stalker-server-search-input"
                     />
 
-                    <ScrollerThin className="stalker-settings-scroll">
+                    <div className="stalker-settings-scroll">
                         <div className="stalker-server-list">
                             {filteredGuilds.length === 0 ? (
                                 <Text variant="text-md/normal" className="stalker-settings-muted">
@@ -155,7 +155,7 @@ function ServerSelectorModal({ modalProps, currentList, onUpdate }: { modalProps
                                 })
                             )}
                         </div>
-                    </ScrollerThin>
+                    </div>
 
                     <div className="stalker-settings-footer">
                         <div className="stalker-settings-footer__left">
@@ -254,7 +254,7 @@ export function UserStalkerSettingsModal({
                 </header>
 
                 <div className="stalker-island stalker-island--settings-body">
-                    <ScrollerThin className="stalker-settings-scroll">
+                    <div className="stalker-settings-scroll">
                         <div className="stalker-settings-stack">
                             <section className="stalker-settings-section">
                                 <div className="stalker-settings-section__head">
@@ -516,7 +516,7 @@ export function UserStalkerSettingsModal({
                                 </div>
                             </section>
                         </div>
-                    </ScrollerThin>
+                    </div>
 
                     <div className="stalker-settings-footer">
                         <div />

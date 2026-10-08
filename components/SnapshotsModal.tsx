@@ -3,7 +3,7 @@
 
 import { classNameFactory } from "@api/Styles";
 import { ModalCloseButton, ModalContent, ModalHeader, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
-import { Forms, ScrollerThin, Text } from "@webpack/common";
+import { Forms, Text } from "@webpack/common";
 
 import { lastKnownUsers } from "../store";
 import { ProfileCard } from "./ProfileCard";
@@ -33,7 +33,7 @@ export function SnapshotsModal({ modalProps, userId }: { modalProps: ModalProps;
                     )}
 
                     {snapshots.length > 0 ? (
-                        <ScrollerThin className="stalker-snapshot-list" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "16px" }}>
+                        <div className="stalker-snapshot-list" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "16px" }}>
                             {snapshots.map(([uId, snapshot]) => (
                                 <div key={uId} style={{ border: "1px solid var(--background-modifier-accent)", borderRadius: "8px", overflow: "hidden" }}>
                                     <ProfileCard
@@ -43,7 +43,7 @@ export function SnapshotsModal({ modalProps, userId }: { modalProps: ModalProps;
                                     />
                                 </div>
                             ))}
-                        </ScrollerThin>
+                        </div>
                     ) : (
                         <Forms.FormText>No profile snapshots found.</Forms.FormText>
                     )}
