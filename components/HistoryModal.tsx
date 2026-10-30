@@ -2,7 +2,7 @@
 import { classNameFactory } from "@api/Styles";
 import { Button } from "@components/Button";
 import { ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
-import { GuildStore, NavigationRouter, PresenceStore, Text, Tooltip, useEffect, useMemo, UserStore, useState } from "@webpack/common";
+import { GuildStore, NavigationRouter, PresenceStore, Tooltip, useEffect, useMemo, UserStore, useState } from "@webpack/common";
 
 import { getEffectiveAnimConfig } from "../lib/anim-config";
 import {
@@ -29,6 +29,7 @@ import {
     redactTag,
 } from "../utils";
 import { ActivityInsightsPanel } from "./ActivityTimeline";
+import { Text } from "./discordCompat";
 import { renderPresenceActivitySummary } from "./ActivityBadges";
 import { DeviceBadges, DeviceIcons, HistoryIcon, ProfileIcon, ActivityIcon, MessageIcon, PresenceIcon, WarningIcon } from "./Icons";
 import { renderProfileChangeBadges } from "./ProfileCard";

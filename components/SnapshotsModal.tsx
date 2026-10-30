@@ -3,9 +3,10 @@
 
 import { classNameFactory } from "@api/Styles";
 import { ModalCloseButton, ModalContent, ModalHeader, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
-import { Forms, Text } from "@webpack/common";
+import { Paragraph } from "@components/Paragraph";
 
 import { lastKnownUsers } from "../store";
+import { Text } from "./discordCompat";
 import { ProfileCard } from "./ProfileCard";
 
 const cl = classNameFactory("stalker-modal-");
@@ -27,9 +28,9 @@ export function SnapshotsModal({ modalProps, userId }: { modalProps: ModalProps;
             <ModalContent className={cl("contents") + " stalker-modal-contents"}>
                 <div style={{ padding: "16px 0" }}>
                     {!userId && (
-                        <Forms.FormText style={{ marginBottom: "16px" }}>
+                        <Paragraph style={{ marginBottom: "16px" }}>
                             Currently stalking {snapshots.length} user profiles. These are the latest snapshots used for change detection.
-                        </Forms.FormText>
+                        </Paragraph>
                     )}
 
                     {snapshots.length > 0 ? (
@@ -45,7 +46,7 @@ export function SnapshotsModal({ modalProps, userId }: { modalProps: ModalProps;
                             ))}
                         </div>
                     ) : (
-                        <Forms.FormText>No profile snapshots found.</Forms.FormText>
+                        <Paragraph>No profile snapshots found.</Paragraph>
                     )}
                 </div>
             </ModalContent>

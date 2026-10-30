@@ -4357,6 +4357,14 @@
     transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
+/* Vencord FormSwitch keeps 20px of padding even with hideBorder. */
+.stalker-settings-card .vc-form-switch-container,
+.stalker-settings-row .vc-form-switch-container {
+    padding-bottom: 4px;
+    margin-bottom: 0;
+    border-bottom: none;
+}
+
 .stalker-settings-row--on .stalker-settings-switch-anim {
     transform: none;
 }

@@ -1,11 +1,11 @@
 
 import { classNameFactory } from "@api/Styles";
 import { Button } from "@components/Button";
-import { FormSwitchCompat } from "@components/FormSwitch";
 import { ModalCloseButton, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
-import { GuildStore, Text, useState } from "@webpack/common";
+import { GuildStore, useState } from "@webpack/common";
 
 import { Accordion } from "../lib/motion-primitives";
+import { FormSwitchCompat, Text } from "./discordCompat";
 import { getUiModeClass, settings, type ScreenshotRedactMode } from "../settings";
 import { getUserConfig, persistUserConfig } from "../store";
 import { UserStalkerConfig } from "../types";

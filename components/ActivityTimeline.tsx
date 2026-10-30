@@ -1,6 +1,7 @@
-import { Text, Tooltip, UserStore, useEffect, useMemo, useState } from "@webpack/common";
+import { Tooltip, UserStore, useEffect, useMemo, useState } from "@webpack/common";
 
 import { SegmentedControl } from "../lib/motion-primitives";
+import { Text } from "./discordCompat";
 import type { ScreenshotRedactMode } from "../settings";
 import { PresenceLogEntry } from "../types";
 import {
