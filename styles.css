@@ -16,26 +16,6 @@
     color: var(--interactive-icon-hover, var(--icon-subtle, var(--icon-default)));
 }
 
-.stalker-dom-btn {
-    position: fixed;
-    right: 16px;
-    bottom: 56px;
-    width: 40px;
-    height: 40px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--background-floating);
-    color: var(--text-normal);
-    border-radius: 8px;
-    z-index: 9999999;
-    cursor: pointer;
-}
-
-.stalker-dom-btn svg {
-    width: 20px;
-    height: 20px;
-}
 
 /* ── Shared icon button ─────────────────────────────────────────── */
 
@@ -678,110 +658,6 @@
     padding: 2px 0 4px;
 }
 
-/* ── Simplified presence log rows ────────────────────────────────── */
-
-.stalker-presence-simple {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.stalker-presence-change {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 8px;
-}
-
-.stalker-presence-change__plat {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-    font-weight: 700;
-    color: #f2f3f5;
-    min-width: 64px;
-}
-
-.stalker-presence-change__plat svg {
-    width: 14px;
-    height: 14px;
-    color: #b5bac1;
-}
-
-.stalker-presence-change__dur {
-    font-size: 11px;
-    font-weight: 500;
-    color: #949ba4;
-}
-
-.stalker-status-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1.4;
-}
-
-.stalker-status-pill--online {
-    background: rgba(35, 165, 89, 0.18);
-    color: #23a559;
-}
-
-.stalker-status-pill--idle {
-    background: rgba(240, 178, 50, 0.18);
-    color: #f0b232;
-}
-
-.stalker-status-pill--dnd {
-    background: rgba(242, 63, 67, 0.16);
-    color: #f23f43;
-}
-
-.stalker-status-pill--offline,
-.stalker-status-pill--invisible,
-.stalker-status-pill--unknown {
-    background: rgba(128, 132, 142, 0.18);
-    color: #a3a6aa;
-}
-
-.stalker-presence-now {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-}
-
-.stalker-presence-now__label {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #949ba4;
-}
-
-.stalker-presence-now__chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    background: rgba(255, 255, 255, 0.04);
-    color: #dbdee1;
-}
-
-.stalker-presence-now__chip svg {
-    width: 12px;
-    height: 12px;
-}
-
-.stalker-presence-now__chip--online { color: #23a559; }
-.stalker-presence-now__chip--idle { color: #f0b232; }
-.stalker-presence-now__chip--dnd { color: #f23f43; }
 
 .stalker-ss-mode-wrap {
     position: relative;
@@ -1570,34 +1446,6 @@
     white-space: nowrap;
 }
 
-.stalker-modal-timestamp {
-    cursor: unset;
-    height: unset;
-    color: var(--text-normal);
-}
-
-.stalker-modal-entry {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 16px;
-    background: var(--background-secondary);
-    border: 1px solid var(--background-tertiary);
-}
-
-.stalker-modal-entry .stalker-username {
-    color: var(--text-normal);
-    font-weight: 600;
-}
-
-.stalker-modal-entry .stalker-arrow {
-    color: var(--text-normal);
-}
-
-.stalker-export-btn {
-    margin-left: 12px;
-}
 
 /* ── Sidebar (inside sidebar island) ────────────────────────────── */
 
@@ -1618,15 +1466,6 @@
     height: 44px;
 }
 
-.stalker-sidebar-user__info {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 1px;
-    min-width: 0;
-    width: 100%;
-}
 
 .stalker-sidebar-user__name,
 .stalker-sidebar-user__name * {
@@ -1885,53 +1724,6 @@
     transform-origin: top center;
 }
 
-.stalker-profile-card__effect-shimmer {
-    position: absolute;
-    inset: 0;
-    background: color-mix(in srgb, var(--stalker-theme-primary, #5865f2) 20%, transparent);
-}
-
-.stalker-profile-card__effect-badge {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 100%;
-    padding: 4px 10px 4px 4px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.3;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.stalker-profile-card__effect-badge-thumb {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.08);
-}
-
-.stalker-profile-card__effect-badge-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-}
-
-.stalker-profile-card__effect-badge--changed {
-    outline: 2px solid var(--at-brand, var(--brand-experiment, #5865f2));
-}
-
-.stalker-profile-card__effect-badge--none {
-    opacity: 0.7;
-    font-style: italic;
-    padding-left: 10px;
-}
 
 /* Nameplate behind display name + username (sidebar-style) */
 .stalker-profile-card__nameplate {
@@ -1976,9 +1768,6 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
-.stalker-profile-card__cosmetics {
-    display: none;
-}
 
 .stalker-sidebar-nav {
     display: flex;
@@ -3030,21 +2819,6 @@
     margin-top: 2px;
 }
 
-/* ── Controls / forms ───────────────────────────────────────────── */
-
-.stalker-controls {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-
-.stalker-controls__section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 220px;
-}
 
 .stalker-number-input {
     padding: 8px 12px;
@@ -3062,25 +2836,6 @@
     border-color: var(--brand-500);
 }
 
-.stalker-filter-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--background-tertiary);
-    border-radius: 8px;
-    padding: 8px 12px;
-    margin-bottom: 12px;
-}
-
-.stalker-notify-toggle {
-    margin: 8px 0 4px 0;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--background-tertiary);
-}
 
 /* ── Profile comparison cards ───────────────────────────────────── */
 
@@ -3092,12 +2847,6 @@
     justify-content: flex-end;
 }
 
-.stalker-profile-tooltip {
-    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
-    max-width: none !important;
-    overflow: visible !important;
-    padding: 16px 12px !important;
-}
 
 .stalker-profile-comparison {
     display: flex;
@@ -3174,11 +2923,6 @@
     background: #1e1f22;
 }
 
-.stalker-profile-card__banner-default {
-    width: 100%;
-    height: 100%;
-    background: #1e1f22;
-}
 
 .stalker-profile-card__custom-status-bubble {
     position: relative;
@@ -3283,11 +3027,6 @@
     overflow: visible;
 }
 
-.stalker-profile-card__user-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
 
 .stalker-profile-card__display-name {
     font-size: 18px;
@@ -3311,22 +3050,6 @@
     line-height: 1.3;
 }
 
-.stalker-profile-card__badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 4px;
-}
-
-.stalker-profile-card__badge {
-    width: 22px;
-    height: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    cursor: help;
-}
 
 .stalker-profile-card__divider {
     height: 1px;
@@ -3348,11 +3071,6 @@
     letter-spacing: 0.5px;
 }
 
-.stalker-profile-card__section-content {
-    font-size: 14px;
-    color: var(--text-normal);
-    line-height: 1.4;
-}
 
 .stalker-profile-card__bio {
     font-size: 14px;
@@ -3469,52 +3187,6 @@
     color: var(--header-secondary, #b5bac1);
 }
 
-.stalker-profile-card__mutual-stack {
-    display: flex;
-    align-items: center;
-    padding-left: 4px;
-}
-
-.stalker-profile-card__mutual-stack-item {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: 2px solid var(--background-secondary, #2b2d31);
-    overflow: hidden;
-    margin-left: -8px;
-    background: var(--background-tertiary, #1e1f22);
-    flex-shrink: 0;
-}
-
-.stalker-profile-card__mutual-stack-item:first-child {
-    margin-left: 0;
-}
-
-.stalker-profile-card__mutual-stack-item img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.stalker-profile-card__mutual-stack-fallback {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    font-weight: 700;
-    background: #5865f2;
-    color: #fff;
-}
-
-.stalker-profile-card__mutual-stack-more {
-    margin-left: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted, #949ba4);
-}
 
 .stalker-profile-card__mutual-chips {
     display: flex;
@@ -3590,33 +3262,6 @@
     justify-content: center;
 }
 
-.stalker-profile-card__connection-name {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-normal);
-}
-
-.stalker-profile-card__note-title {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--header-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.stalker-profile-card__note-content {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.stalker-profile-card__note-line {
-    font-size: 13px;
-    color: var(--text-muted);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
 
 /* ── Server selector ────────────────────────────────────────────── */
 
@@ -3734,10 +3379,6 @@
     text-align: right;
 }
 
-.stalker-overview-text {
-    color: var(--text-normal);
-    font-size: 14px;
-}
 
 .stalker-overview-platforms {
     padding: 10px 12px;
@@ -3783,24 +3424,6 @@
     height: 16px;
 }
 
-.stalker-overview-secondary-btn {
-    flex: 0 0 auto;
-    padding: 8px 10px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    background: var(--background-modifier-accent);
-    color: var(--interactive-normal);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s ease;
-}
-
-.stalker-overview-secondary-btn:hover {
-    background: var(--background-modifier-hover);
-    color: var(--interactive-hover);
-}
 
 /* ── Theme fixes (force light-on-dark text/icons in tracker UI) ─── */
 
@@ -3810,12 +3433,9 @@
 .theme-dark .stalker-activity-meta strong,
 .theme-dark .stalker-profile-comparison__arrow,
 .theme-dark .stalker-profile-card__display-name,
-.theme-dark .stalker-profile-card__connection-name,
-.theme-dark .stalker-modal-entry .stalker-username,
 .theme-dark .stalker-log-entry__header-name,
 .theme-dark .stalker-log-entry__header-name *,
 .theme-dark .stalker-overview-stat-value,
-.theme-dark .stalker-overview-text,
 .theme-dark .stalker-number-input,
 .theme-dark .stalker-overview-card-header,
 .theme-dark .stalker-sidebar-item,
@@ -3983,8 +3603,7 @@
 
 /* ongoing chip trail styles below */
 
-.stalker-meta-chip__text,
-.stalker-meta-chip__ongoing {
+.stalker-meta-chip__text{
     position: relative;
     z-index: 1;
 }
@@ -4198,10 +3817,6 @@
     overflow: hidden;
 }
 
-.stalker-insights-carousel {
-    flex: 1 1 auto;
-    min-height: 0;
-}
 
 /* Log card border trail (ongoing presence) */
 
@@ -4291,7 +3906,6 @@
 }
 
 
-
 /* Ongoing chip border trail (around the chip, not the card) */
 .stalker-meta-chip--trail {
     position: relative;
@@ -4321,7 +3935,6 @@
 }
 
 .stalker-meta-chip--trail .stalker-meta-chip__text,
-.stalker-meta-chip--trail .stalker-meta-chip__ongoing,
 .stalker-meta-chip--trail .at-text-shimmer {
     position: relative;
     z-index: 1;
@@ -4464,8 +4077,7 @@
         display: none !important;
     }
 
-    .stalker-timeline-seg--morph,
-    .stalker-timeline-inner--zoom {
+    .stalker-timeline-seg--morph{
         animation: none !important;
         transition: none !important;
     }
