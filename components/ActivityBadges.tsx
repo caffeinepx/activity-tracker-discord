@@ -1,4 +1,3 @@
-
 import { findByPropsLazy } from "@webpack";
 import { ApplicationStore, useEffect, useState } from "@webpack/common";
 

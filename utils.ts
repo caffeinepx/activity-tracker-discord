@@ -1,6 +1,3 @@
-
-
-
 import { Logger } from "@utils/Logger";
 import { ApplicationStore, PresenceStore } from "@webpack/common";
 

@@ -1,5 +1,3 @@
-
-
 import { DATA_DIR } from "@main/utils/constants";
 import { IpcMainInvokeEvent, shell } from "electron";
 import { appendFile, mkdir, readFile, stat, unlink, writeFile } from "fs/promises";

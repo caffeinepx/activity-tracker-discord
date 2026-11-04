@@ -1,7 +1,3 @@
-
-
-
-
 import "./styles.css";
 import "./styles-ui-modes.css";
 

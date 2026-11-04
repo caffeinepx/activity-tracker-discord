@@ -1,4 +1,3 @@
-
 import { UserStore, useState } from "@webpack/common";
 
 import { lastKnownUsers } from "../store";

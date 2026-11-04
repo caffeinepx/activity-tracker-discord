@@ -1,4 +1,3 @@
-
 import { classes } from "@utils/misc";
 import { findByCodeLazy, findByPropsLazy, findCssClassesLazy } from "@webpack";
 import { Parser, useEffect, useMemo, useState } from "@webpack/common";

@@ -1,6 +1,3 @@
-
-
-
 import { definePluginSettings } from "@api/Settings";
 import { OptionType } from "@utils/types";
 

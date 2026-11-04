@@ -1,6 +1,3 @@
-
-
-
 import * as DataStore from "@api/DataStore";
 import { showNotification } from "@api/Notifications";
 import { PluginNative } from "@utils/types";
