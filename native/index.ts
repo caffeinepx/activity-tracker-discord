@@ -59,8 +59,14 @@ function siblingDataRoots(): string[] {
     }
 }
 
+/** Cached directory list — log dirs don't move mid-session, and every read
+ *  (including per-row asset lookups) was re-statting ~8 paths before this. */
+let readableLogDirsCache: string[] | null = null;
+
 /** All directories that may contain `{userId}.jsonl` — primary + legacy + sibling clients. */
 async function getReadableLogDirs(): Promise<string[]> {
+    if (readableLogDirsCache) return readableLogDirsCache;
+
     const dirs: string[] = [];
     const seen = new Set<string>();
 
@@ -92,6 +98,7 @@ async function getReadableLogDirs(): Promise<string[]> {
         dirs.unshift(primary);
     }
 
+    readableLogDirsCache = dirs;
     return dirs;
 }
 

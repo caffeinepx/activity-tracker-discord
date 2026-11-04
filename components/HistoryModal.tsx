@@ -16,7 +16,7 @@ import {
 } from "../lib/motion-primitives";
 import { animate } from "motion";
 import { getScreenshotRedactMode, getUiModeClass, getWhitelistedIds, isDebugEnabled, settings, type ScreenshotRedactMode } from "../settings";
-import { clearProfileSnapshots, deleteUserLogs, getNativeHelper, importPresenceLogsJson, isDesktopEnv, loadPresenceLogs, presenceLogListeners, presenceLogs } from "../store";
+import { clearProfileSnapshots, deleteUserLogs, getNativeHelper, importPresenceLogsJson, isDesktopEnv, loadPresenceLogs, presenceLogListeners, presenceLogs, reloadUserPresenceLogs } from "../store";
 import { PresenceLogEntry } from "../types";
 import {
     formatTimestamp,
@@ -688,12 +688,17 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
         // Listener always receives a fresh array reference — no defensive copy needed
         const updateLogs = (newLogs: PresenceLogEntry[]) => setLogs(newLogs);
         presenceLogListeners.add(updateLogs);
-        // Always re-load from disk when the panel opens (native may not have been ready at plugin start)
-        setLoading(true);
-        loadPresenceLogs()
-            .then(() => setLogs([...presenceLogs]))
-            .catch(e => logger.error("Failed to refresh logs on open", e))
-            .finally(() => setLoading(false));
+        // Logs already live in memory — only hit the disk when there's nothing
+        // yet (e.g. native helpers weren't ready when the plugin started).
+        if (presenceLogs.length === 0) {
+            setLoading(true);
+            loadPresenceLogs()
+                .then(() => setLogs(presenceLogs))
+                .catch(e => logger.error("Failed to refresh logs on open", e))
+                .finally(() => setLoading(false));
+        } else {
+            setLogs(presenceLogs);
+        }
         return () => { presenceLogListeners.delete(updateLogs); };
     }, []);
 
@@ -828,8 +833,9 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
         if (!filterUserId) return;
         try {
             await deleteUserLogs(filterUserId);
-            await loadPresenceLogs();
-            setLogs([]);
+            // Only the deleted user's logs changed — splice them out without
+            // re-reading every other user's file (the listener updates `logs`)
+            await reloadUserPresenceLogs(filterUserId);
         } catch (e) {
             logger.error("Failed to delete logs", e);
         }

@@ -1351,23 +1351,24 @@ export async function loadPresenceLogs() {
         isDesktop = !!getNativeHelper();
 
         const userIds = getWhitelistedIds();
-        const allLogs: PresenceLogEntry[] = [];
         const cutoffMs = getRetentionCutoffMs();
         const native = getNativeHelper();
 
         logger.info(`Loading presence logs for ${userIds.length} user(s); native=${!!native}`);
 
-        for (const userId of userIds) {
+        const perUser = await Promise.all(userIds.map(async userId => {
             try {
                 const userLogs = await readUserLogs(userId, cutoffMs);
                 if (userLogs.length) {
                     logger.info(`Loaded ${userLogs.length} log(s) for ${userId}`);
                 }
-                allLogs.push(...userLogs);
+                return userLogs;
             } catch (e) {
                 logger.error(`Failed to load logs for user ${userId}`, e);
+                return [] as PresenceLogEntry[];
             }
-        }
+        }));
+        const allLogs = perUser.flat();
         allLogs.sort((a, b) => b.timestamp - a.timestamp);
 
         setPresenceLogs(allLogs);
@@ -1383,6 +1384,21 @@ export async function loadPresenceLogs() {
     }
 }
 
+
+/** Re-read one user's logs from disk and splice them into the in-memory store (delete flows). */
+export async function reloadUserPresenceLogs(userId: string) {
+    const cutoffMs = getRetentionCutoffMs();
+    let userLogs: PresenceLogEntry[] = [];
+    try {
+        userLogs = await readUserLogs(userId, cutoffMs);
+    } catch (e) {
+        logger.error(`Failed to reload logs for user ${userId}`, e);
+    }
+    const others = presenceLogs.filter(log => log.userId !== userId);
+    const merged = [...userLogs, ...others];
+    merged.sort((a, b) => b.timestamp - a.timestamp);
+    setPresenceLogs(merged);
+}
 
 export function getProfileChangeLabel(field: string): string {
     const labels: Record<string, string> = {
