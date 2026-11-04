@@ -117,8 +117,28 @@ export function getScreenshotRedactMode(): ScreenshotRedactMode {
     return "redact";
 }
 
+// Memoized whitelist parse — the raw CSV is re-read on every presence emit,
+// so cache the parsed forms until the setting string actually changes.
+let whitelistCacheRaw: string | null = null;
+let whitelistCacheIds: string[] = [];
+let whitelistCacheSet: Set<string> = new Set();
+
+function refreshWhitelistCache() {
+    const raw = settings.store.whitelistedIds ?? "";
+    if (raw === whitelistCacheRaw) return;
+    whitelistCacheRaw = raw;
+    whitelistCacheIds = raw ? raw.split(",").map(s => s.trim()).filter(Boolean) : [];
+    whitelistCacheSet = new Set(whitelistCacheIds);
+}
+
 export function getWhitelistedIds(): string[] {
-    return settings.store.whitelistedIds ? settings.store.whitelistedIds.split(",").map(s => s.trim()).filter(Boolean) : [];
+    refreshWhitelistCache();
+    return whitelistCacheIds;
+}
+
+export function getWhitelistedIdSet(): Set<string> {
+    refreshWhitelistCache();
+    return whitelistCacheSet;
 }
 
 export function getRetentionDays() {

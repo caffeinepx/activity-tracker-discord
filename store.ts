@@ -214,6 +214,10 @@ export const lastKnownUsers = new Map<string, ProfileSnapshot>();
 export const userConfigs = new Map<string, UserStalkerConfig>();
 export const lastKnownStatuses = new Map<string, string | null>();
 export const lastKnownActivities = new Map<string, any[]>();
+/** Computed (JSON-safe) activity snapshots per user — avoids re-deriving the previous snapshot on every presence emit. */
+export const lastKnownActivitySnapshots = new Map<string, any[]>();
+/** Custom-status fingerprint (text + emoji) per user — updated on every check so one change can't re-trigger forever. */
+export const lastKnownCustomStatusFingerprints = new Map<string, string>();
 export const activeDeviceTimings = new Map<string, Array<{ device: string; status: string; start: number; end?: number | null }>>();
 export const lastKnownClientStatuses = new Map<string, Record<string, string>>();
 /** Tracks users recently seen as pure "online" on mobile (for invisible heuristic) */
@@ -498,6 +502,14 @@ export async function persistProfileSnapshot(userId: string, snapshot: ProfileSn
     });
 }
 
+/** Remove a user's snapshot both in memory and on disk (untracking must survive reloads). */
+export async function removeProfileSnapshot(userId: string) {
+    if (!lastKnownUsers.delete(userId)) return;
+    DataStore.set(profileSnapshotsStoreKey(), Object.fromEntries(lastKnownUsers)).catch(e => {
+        logger.error("Failed to persist profile snapshot removal", e);
+    });
+}
+
 // ── Profile asset archive (avatars / banners beside logs) ─────────────
 
 export type ProfileAssetKind = "avatar" | "banner";
@@ -731,12 +743,40 @@ export async function resolveProfileEffectDisplay(
 
 export async function clearProfileSnapshots() {
     lastKnownUsers.clear();
+    // Drop queued profile logs too — their before/after snapshots are now stale
+    for (const pending of pendingProfileLogs.values()) clearTimeout(pending.timeout);
+    pendingProfileLogs.clear();
     try {
         await DataStore.del(profileSnapshotsStoreKey());
         logger.info("Cleared all profile snapshots");
     } catch (e) {
         logger.error("Failed to clear profile snapshots", e);
     }
+}
+
+/**
+ * Clear all in-memory runtime state and pending timers.
+ * Called from stop() so a disable/re-enable cycle starts clean
+ * (persisted state is reloaded by start()).
+ */
+export function resetTrackerRuntimeState() {
+    for (const pending of pendingActivityLogs.values()) clearTimeout(pending.timeout);
+    pendingActivityLogs.clear();
+    for (const pending of pendingProfileLogs.values()) clearTimeout(pending.timeout);
+    pendingProfileLogs.clear();
+    lastKnownStatuses.clear();
+    lastKnownActivities.clear();
+    lastKnownActivitySnapshots.clear();
+    lastKnownCustomStatusFingerprints.clear();
+    lastKnownClientStatuses.clear();
+    lastKnownUsers.clear();
+    userConfigs.clear();
+    activeDeviceTimings.clear();
+    mobileOnlineCandidates.clear();
+    typingCooldowns.clear();
+    recentCurrentUserMessages.clear();
+    lastOnlineTimestamps.clear();
+    lastOfflineTimestamps.clear();
 }
 
 /** Normalize Discord activity emoji (custom status type 4). */
