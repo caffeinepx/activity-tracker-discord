@@ -19,17 +19,19 @@ import { getScreenshotRedactMode, getUiModeClass, getWhitelistedIds, isDebugEnab
 import { clearProfileSnapshots, deleteUserLogs, getNativeHelper, importPresenceLogsJson, isDesktopEnv, loadPresenceLogs, presenceLogListeners, presenceLogs, presenceLogsByUser, reloadUserPresenceLogs, userConfigListeners } from "../store";
 import { PresenceLogEntry } from "../types";
 import {
+    displayNameOf,
     formatTimestamp,
+    getClientStatusSnapshot,
     getDurationLabel,
     getPlatformLabel,
     getStatusClass,
     getStatusLabel,
     logger,
     redactDisplayName,
-    redactMask,
     redactTag,
 } from "../utils";
 import { ActivityInsightsPanel } from "./ActivityTimeline";
+import { IdentityName, UserAvatar } from "./Identity";
 import { Text } from "./discordCompat";
 import { renderPresenceActivitySummary } from "./ActivityBadges";
 import { DeviceBadges, DeviceIcons, HistoryIcon, ProfileIcon, ActivityIcon, MessageIcon, PresenceIcon, WarningIcon } from "./Icons";
@@ -47,21 +49,6 @@ const REDACT_MODES: { id: ScreenshotRedactMode; label: string; hint: string }[] 
     { id: "blur", label: "Blur", hint: "Soft pill blur on face & name" },
     { id: "blackout", label: "Blackout", hint: "Solid black pills" },
 ];
-
-/** Discord embed default avatar (0–5) from snowflake */
-function defaultDiscordAvatarUrl(userId?: string) {
-    let idx = 0;
-    try {
-        if (userId) {
-            // New username system: (id >> 22) % 6
-            const n = BigInt(userId);
-            idx = Number((n >> 22n) % 6n);
-        }
-    } catch {
-        idx = 0;
-    }
-    return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
-}
 
 const SECTIONS: { id: SectionId; label: string; icon: () => React.ReactNode; description: string }[] = [
     { id: "presence", label: "Presence", icon: PresenceIcon, description: "Status & platform changes" },
@@ -279,94 +266,6 @@ function renderPresenceStatuses(entry: PresenceLogEntry) {
     );
 }
 
-function UserAvatar({
-    userId,
-    username,
-    screenshotMode,
-    redactMode,
-    sizeClass,
-}: {
-    userId: string;
-    username?: string;
-    screenshotMode?: boolean;
-    redactMode?: ScreenshotRedactMode;
-    sizeClass?: string;
-}) {
-    const user = UserStore.getUser(userId);
-    const realUrl = user?.avatar
-        ? `https://cdn.discordapp.com/avatars/${userId}/${user.avatar}.png?size=64`
-        : null;
-    const baseClass = sizeClass ?? "stalker-log-entry__avatar";
-
-    if (screenshotMode) {
-        const mode = redactMode ?? "redact";
-        if (mode === "redact") {
-            return (
-                <img
-                    src={defaultDiscordAvatarUrl(userId)}
-                    alt=""
-                    className={`${baseClass} stalker-ss-avatar stalker-ss-avatar--redact`}
-                />
-            );
-        }
-        if (mode === "blackout") {
-            return <div className={`${baseClass} stalker-ss-avatar stalker-ss-avatar--blackout`} aria-hidden />;
-        }
-        const src = realUrl || defaultDiscordAvatarUrl(userId);
-        // blur
-        return (
-            <img
-                src={src}
-                alt=""
-                className={`${baseClass} stalker-ss-avatar stalker-ss-avatar--blur`}
-            />
-        );
-    }
-
-    if (realUrl) {
-        return <img src={realUrl} alt="" className={baseClass} />;
-    }
-    return (
-        <div className={`${baseClass} stalker-log-entry__avatar--fallback`}>
-            {username?.charAt(0)?.toUpperCase() ?? "?"}
-        </div>
-    );
-}
-
-function IdentityName({
-    text,
-    screenshotMode,
-    redactMode,
-    className,
-    style,
-}: {
-    text: string;
-    screenshotMode: boolean;
-    redactMode: ScreenshotRedactMode;
-    className?: string;
-    style?: Record<string, any>;
-}) {
-    if (!screenshotMode) {
-        return <span className={className} style={style}>{text}</span>;
-    }
-    if (redactMode === "redact") {
-        const display = text.startsWith("@") ? "@user" : "User";
-        return <span className={className} style={style}>{display}</span>;
-    }
-    // blur / blackout: fixed mask so real name never leaks via selection/copy
-    const mask = redactMask(text, text.startsWith("@"));
-    return (
-        <span
-            className={`${className ?? ""} stalker-ss-text stalker-ss-text--${redactMode}`.trim()}
-            style={style}
-            aria-label="redacted"
-            title=""
-        >
-            {mask}
-        </span>
-    );
-}
-
 /**
  * Combined-mode only: multi-select which tracked users appear in the feed / timeline.
  * `includedUserIds === null` means “all tracked” (default, same as before this feature).
@@ -399,7 +298,7 @@ function UserFilterDropdown({
         if (selectedCount === 1) {
             const id = (includedUserIds ?? ids)[0];
             const u = UserStore.getUser(id);
-            const name = (u as any)?.globalName || (u as any)?.global_name || u?.username || id;
+            const name = displayNameOf(u, id);
             return redactDisplayName(name, redactMode, screenshotMode);
         }
         return `${selectedCount} users`;
@@ -456,7 +355,7 @@ function UserFilterDropdown({
                         ) : (
                             ids.map(id => {
                                 const u = UserStore.getUser(id);
-                                const display = (u as any)?.globalName || (u as any)?.global_name || u?.username || id;
+                                const display = displayNameOf(u, id);
                                 const tag = u?.username ? `@${u.username}` : "";
                                 const checked = isChecked(id);
                                 return (
@@ -505,17 +404,27 @@ function UserFilterDropdown({
     );
 }
 
-function ConfirmDeleteModal({ modalProps, onConfirm }: { modalProps: ModalProps; onConfirm: () => void; }) {
+function ConfirmActionModal({
+    modalProps,
+    title,
+    body,
+    confirmLabel,
+    onConfirm,
+}: {
+    modalProps: ModalProps;
+    title: string;
+    body: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+}) {
     return (
         <ModalRoot {...modalProps} size={ModalSize.SMALL}>
             <ModalHeader>
-                <Text variant="heading-lg/semibold">Delete Logs?</Text>
+                <Text variant="heading-lg/semibold">{title}</Text>
                 <ModalCloseButton onClick={modalProps.onClose} />
             </ModalHeader>
             <ModalContent>
-                <Text variant="text-md/normal">
-                    Are you sure you want to delete all logs for this user? This action cannot be undone.
-                </Text>
+                <Text variant="text-md/normal">{body}</Text>
             </ModalContent>
             <ModalFooter>
                 <Button
@@ -525,38 +434,7 @@ function ConfirmDeleteModal({ modalProps, onConfirm }: { modalProps: ModalProps;
                         modalProps.onClose();
                     }}
                 >
-                    Delete
-                </Button>
-                <Button variant="secondary" onClick={modalProps.onClose}>
-                    Cancel
-                </Button>
-            </ModalFooter>
-        </ModalRoot>
-    );
-}
-
-function ConfirmClearSnapshotsModal({ modalProps, onConfirm }: { modalProps: ModalProps; onConfirm: () => void; }) {
-    return (
-        <ModalRoot {...modalProps} size={ModalSize.SMALL}>
-            <ModalHeader>
-                <Text variant="heading-lg/semibold">Clear All Snapshots?</Text>
-                <ModalCloseButton onClick={modalProps.onClose} />
-            </ModalHeader>
-            <ModalContent>
-                <Text variant="text-md/normal">
-                    Are you sure you want to delete ALL profile snapshots?
-                    This will reset change detection for all users. The next time you view them, a new baseline snapshot will be created.
-                </Text>
-            </ModalContent>
-            <ModalFooter>
-                <Button
-                    variant="dangerPrimary"
-                    onClick={() => {
-                        onConfirm();
-                        modalProps.onClose();
-                    }}
-                >
-                    Clear Snapshots
+                    {confirmLabel}
                 </Button>
                 <Button variant="secondary" onClick={modalProps.onClose}>
                     Cancel
@@ -585,9 +463,7 @@ function LivePlatformStrip({ userId }: { userId: string }) {
     // (it previously only refreshed on unrelated parent re-renders)
     const status = useStateFromStores([PresenceStore], () => PresenceStore.getStatus(userId) as string | null, [userId]);
     const clientStatusKey = useStateFromStores([PresenceStore], () => {
-        const stateStatuses = (PresenceStore as any)?.getState?.()?.clientStatuses?.[userId];
-        const direct = (PresenceStore as any)?.getClientStatuses?.(userId);
-        const merged = { ...(stateStatuses ?? {}), ...(direct ?? {}) } as Record<string, string>;
+        const merged = getClientStatusSnapshot(userId);
         return Object.entries(merged).map(([d, s]) => `${d}:${s}`).sort().join(",");
     }, [userId]);
     const clientStatus = useMemo(() => {
@@ -1090,13 +966,25 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
 
     const confirmDeleteLogs = () => {
         openModal(props => (
-            <ConfirmDeleteModal modalProps={props} onConfirm={deleteAllLogs} />
+            <ConfirmActionModal
+                modalProps={props}
+                title="Delete Logs?"
+                body="Are you sure you want to delete all logs for this user? This action cannot be undone."
+                confirmLabel="Delete"
+                onConfirm={deleteAllLogs}
+            />
         ));
     };
 
     const confirmClearSnapshots = () => {
         openModal(props => (
-            <ConfirmClearSnapshotsModal modalProps={props} onConfirm={clearAllSnapshots} />
+            <ConfirmActionModal
+                modalProps={props}
+                title="Clear All Snapshots?"
+                body="Are you sure you want to delete ALL profile snapshots? This will reset change detection for all users. The next time you view them, a new baseline snapshot will be created."
+                confirmLabel="Clear Snapshots"
+                onConfirm={clearAllSnapshots}
+            />
         ));
     };
 
@@ -1311,7 +1199,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                                     <Text variant="text-sm/semibold" className="stalker-sidebar-user__name">
                                         <IdentityName
                                             text={redactDisplayName(
-                                                (filterUser as any).globalName || (filterUser as any).global_name || filterUser.username,
+                                                displayNameOf(filterUser),
                                                 redactMode,
                                                 screenshotMode
                                             )}

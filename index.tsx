@@ -57,12 +57,16 @@ import type { PlatformDuration, PlatformStatusChange } from "./types";
 import {
     addToWhitelist,
     activitiesSnapshotsEqual,
+    cdnAvatarUrl,
     diffClientStatuses,
+    displayNameOf,
     extractProfileCosmetics,
     formatActivitySummary,
     getActivitySnapshots,
+    getClientStatusSnapshot,
     getDurationLabel,
     isInWhitelist,
+    isOnlineStatus,
     isPotentiallyInvisibleTransition,
     logger,
     removeFromWhitelist,
@@ -124,11 +128,7 @@ const OpenHistoryToolbarButton = ErrorBoundary.wrap(() => {
 
     const isUserScoped = !!trackedUserId;
     const user = isUserScoped ? UserStore.getUser(trackedUserId!) : null;
-    const displayName =
-        (user as any)?.globalName
-        || (user as any)?.global_name
-        || user?.username
-        || "user";
+    const displayName = displayNameOf(user, "user");
     const tooltip = isUserScoped
         ? `Presence History — ${displayName}`
         : "Activity History";
@@ -143,19 +143,38 @@ const OpenHistoryToolbarButton = ErrorBoundary.wrap(() => {
     );
 }, { noop: true });
 
-function getClientStatusSnapshot(userId: string) {
-    const stateStatuses = (PresenceStore as any)?.getState?.()?.clientStatuses?.[userId];
-    const direct = (PresenceStore as any)?.getClientStatuses?.(userId);
-    return { ...(stateStatuses ?? {}), ...(direct ?? {}) };
-}
-
-function isOnlineStatus(status: string | null | undefined): boolean {
-    return !!status && !["offline", "invisible"].includes(status.toLowerCase());
-}
-
 /** Per-user throttle for USER_UPDATE-triggered profile fetches (bio backfill). */
 const profileFetchTimestamps = new Map<string, number>();
 const PROFILE_FETCH_THROTTLE_MS = 10 * 60_000;
+
+/**
+ * onLog callback for queueProfileChangeLog: notifies about profile changes,
+ * honoring the per-field notify toggles. Shared by both profile flux handlers
+ * (the 22-line filter block used to be duplicated verbatim).
+ */
+function makeProfileChangeNotifier(user: any, userId: string, userConfig: ReturnType<typeof getUserConfig>, changes: string[]) {
+    return (entry: import("./types").PresenceLogEntry) => {
+        if (!userConfig.notifyProfileChanges) return;
+        const fields = entry.profileChanges?.changedFields ?? changes;
+        const filteredChanges = fields.filter(change => {
+            if (change === "username") return userConfig.notifyUsername !== false;
+            if (change === "avatar") return userConfig.notifyAvatar !== false;
+            if (change === "banner") return userConfig.notifyBanner !== false;
+            if (change === "bio") return userConfig.notifyBio !== false;
+            if (change === "pronouns") return userConfig.notifyPronouns !== false;
+            if (change === "display_name") return userConfig.notifyGlobalName !== false;
+            return true;
+        });
+        if (!filteredChanges.length) return;
+        try {
+            showNotification({
+                title: `${user.username} updated profile`,
+                body: filteredChanges.map(c => getProfileChangeLabel(c)).join(", "),
+                icon: user.avatar ? cdnAvatarUrl(userId, user.avatar) : undefined
+            });
+        } catch { /* ignore */ }
+    };
+}
 
 /** One comparable string for a type-4 (custom status) activity: text + emoji. */
 function customStatusFingerprintOf(activity: any): string {
@@ -484,8 +503,7 @@ export default definePlugin({
 
                 const currentAvatar = cur.avatar ?? null;
                 const currentBanner = profileData.banner ?? user.banner ?? cur.banner ?? null;
-                const status = PresenceStore.getStatus(id);
-                const isOnline = status && status !== "offline" && status !== "invisible";
+                const isOnline = isOnlineStatus(PresenceStore.getStatus(id));
                 const currentActivities = PresenceStore.getActivities(id) || [];
                 const customStatusActivity = currentActivities.find(a => a?.type === 4);
                 const customStatus = isOnline
@@ -556,28 +574,7 @@ export default definePlugin({
                             before: prev,
                             after: mergedSnapshot,
                             changes,
-                            onLog: entry => {
-                                if (!userConfig.notifyProfileChanges) return;
-                                const fields = entry.profileChanges?.changedFields ?? changes;
-                                const filteredChanges = fields.filter(change => {
-                                    if (change === "username" && userConfig.notifyUsername !== false) return true;
-                                    if (change === "avatar" && userConfig.notifyAvatar !== false) return true;
-                                    if (change === "banner" && userConfig.notifyBanner !== false) return true;
-                                    if (change === "bio" && userConfig.notifyBio !== false) return true;
-                                    if (change === "pronouns" && userConfig.notifyPronouns !== false) return true;
-                                    if (change === "display_name" && userConfig.notifyGlobalName !== false) return true;
-                                    if (!["username", "avatar", "banner", "bio", "pronouns", "display_name"].includes(change)) return true;
-                                    return false;
-                                });
-                                if (!filteredChanges.length) return;
-                                try {
-                                    showNotification({
-                                        title: `${cur.username} updated profile`,
-                                        body: filteredChanges.map(c => getProfileChangeLabel(c)).join(", "),
-                                        icon: cur.avatar ? `https://cdn.discordapp.com/avatars/${id}/${cur.avatar}.png?size=64` : undefined
-                                    });
-                                } catch { /* ignore */ }
-                            },
+                            onLog: makeProfileChangeNotifier(cur, id, userConfig, changes),
                         });
                     }
                 }
@@ -598,8 +595,7 @@ export default definePlugin({
 
                 const cur = UserStore.getUser(id);
                 if (!cur) return;
-                const status = PresenceStore.getStatus(id);
-                const isOnline = status && status !== "offline" && status !== "invisible";
+                const isOnline = isOnlineStatus(PresenceStore.getStatus(id));
                 const currentActivities = PresenceStore.getActivities(id) || [];
                 const capturedSnapshot = captureProfileSnapshot(cur, UserProfileStore, currentActivities);
                 if (capturedSnapshot.bio === undefined) {
@@ -632,28 +628,7 @@ export default definePlugin({
                             before: prev,
                             after: mergedSnapshot,
                             changes,
-                            onLog: entry => {
-                                if (!userConfig.notifyProfileChanges) return;
-                                const fields = entry.profileChanges?.changedFields ?? changes;
-                                const filteredChanges = fields.filter(change => {
-                                    if (change === "username" && userConfig.notifyUsername !== false) return true;
-                                    if (change === "avatar" && userConfig.notifyAvatar !== false) return true;
-                                    if (change === "banner" && userConfig.notifyBanner !== false) return true;
-                                    if (change === "bio" && userConfig.notifyBio !== false) return true;
-                                    if (change === "pronouns" && userConfig.notifyPronouns !== false) return true;
-                                    if (change === "display_name" && userConfig.notifyGlobalName !== false) return true;
-                                    if (!["username", "avatar", "banner", "bio", "pronouns", "display_name"].includes(change)) return true;
-                                    return false;
-                                });
-                                if (!filteredChanges.length) return;
-                                try {
-                                    showNotification({
-                                        title: `${cur.username} updated profile`,
-                                        body: filteredChanges.map(c => getProfileChangeLabel(c)).join(", "),
-                                        icon: cur.avatar ? `https://cdn.discordapp.com/avatars/${id}/${cur.avatar}.png?size=64` : undefined
-                                    });
-                                } catch { /* ignore */ }
-                            },
+                            onLog: makeProfileChangeNotifier(cur, id, userConfig, changes),
                         });
                     }
                 }
@@ -700,7 +675,7 @@ export default definePlugin({
                         }
 
                         const snapshot = lastKnownUsers.get(userId);
-                        const avatarUrl = snapshot ? (snapshot.avatar ? `https://cdn.discordapp.com/avatars/${userId}/${snapshot.avatar}.png?size=64` : null) : null;
+                        const avatarUrl = snapshot?.avatar ? cdnAvatarUrl(userId, snapshot.avatar) : null;
 
                         showNotification({
                             title: `${user.username} is typing`,
@@ -796,12 +771,12 @@ export default definePlugin({
                         }
 
                         const snapshot = lastKnownUsers.get(authorId);
-                        const avatarUrl = snapshot ? (snapshot.avatar ? `https://cdn.discordapp.com/avatars/${authorId}/${snapshot.avatar}.png?size=64` : null) : null;
+                        const avatarUrl = snapshot?.avatar ? cdnAvatarUrl(authorId, snapshot.avatar) : null;
 
                         showNotification({
                             title: `${user?.username ?? author?.username ?? "User"} sent a message ${contextText}`,
                             body: content || "(message hidden)",
-                            icon: avatarUrl ?? (user?.avatar ? `https://cdn.discordapp.com/avatars/${authorId}/${user.avatar}.png?size=64` : undefined)
+                            icon: avatarUrl ?? (user?.avatar ? cdnAvatarUrl(authorId, user.avatar) : undefined)
                         });
                     } catch (e) {  }
                 }

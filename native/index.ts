@@ -5,6 +5,7 @@ import { IpcMainInvokeEvent, shell } from "electron";
 import { appendFile, mkdir, readFile, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
 
+import { logEntryDedupeKey } from "../logKey";
 import { PresenceLogEntry } from "../types";
 
 const LOG_DIR_NAMES = ["ActivityTrackerLogs", "StalkerLogs"] as const;
@@ -102,17 +103,6 @@ async function getReadableLogDirs(): Promise<string[]> {
     return dirs;
 }
 
-function entryDedupeKey(log: PresenceLogEntry): string {
-    return [
-        log.userId ?? "",
-        log.timestamp ?? 0,
-        log.type ?? "",
-        log.previousStatus ?? "",
-        log.currentStatus ?? "",
-        log.activitySummary ?? "",
-    ].join("|");
-}
-
 async function readLogsFromFile(filePath: string): Promise<PresenceLogEntry[]> {
     try {
         const content = await readFile(filePath, "utf-8");
@@ -189,7 +179,7 @@ export async function readLogs(
             if (cutoffMs && typeof log.timestamp === "number" && log.timestamp < cutoffMs) {
                 continue;
             }
-            const key = entryDedupeKey(log);
+            const key = logEntryDedupeKey(log);
             if (!byKey.has(key)) byKey.set(key, log);
         }
     }
@@ -225,7 +215,7 @@ export async function writeMergedLogs(
     const byKey = new Map<string, PresenceLogEntry>();
     for (const log of [...(entries ?? []), ...existing]) {
         if (!log || typeof log.timestamp !== "number") continue;
-        const key = entryDedupeKey(log);
+        const key = logEntryDedupeKey(log);
         if (!byKey.has(key)) byKey.set(key, log);
     }
     const merged = Array.from(byKey.values());

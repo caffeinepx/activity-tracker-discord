@@ -6,11 +6,13 @@ import { showNotification } from "@api/Notifications";
 import { PluginNative } from "@utils/types";
 import { GuildStore, RestAPI, UserStore } from "@webpack/common";
 
+import { logEntryDedupeKey } from "./logKey";
 import { getRetentionCutoffMs, getWhitelistedIds, isDebugEnabled } from "./settings";
 import { MutualFriendRef, MutualGuildRef, PresenceLogEntry, ProfileChanges, ProfileEffectData, ProfileSnapshot, UserStalkerConfig } from "./types";
 import {
     addToWhitelist,
     buildPresenceNotifyCopy,
+    cdnAvatarUrl,
     extractProfileCosmetics,
     formatTimestamp,
     getDurationLabel,
@@ -122,17 +124,6 @@ export async function deleteUserLogs(userId: string) {
     } catch (e) {
         logger.error(`Failed to delete web logs for user ${userId}`, e);
     }
-}
-
-function logEntryDedupeKey(log: PresenceLogEntry): string {
-    return [
-        log.userId ?? "",
-        log.timestamp ?? 0,
-        log.type ?? "",
-        log.previousStatus ?? "",
-        log.currentStatus ?? "",
-        log.activitySummary ?? "",
-    ].join("|");
 }
 
 /** Merge + dedupe log arrays (newest first). */
@@ -477,7 +468,7 @@ export function addPresenceLog(entry: PresenceLogEntry & { activitySummary?: str
                     try {
                         const user = UserStore.getUser(entry.userId);
                         if (user?.avatar) {
-                            icon = `https://cdn.discordapp.com/avatars/${entry.userId}/${user.avatar}.png?size=64`;
+                            icon = cdnAvatarUrl(entry.userId, user.avatar);
                         }
                     } catch { /* ignore */ }
 
@@ -1064,24 +1055,17 @@ export function mergeProfileSnapshots(prev: ProfileSnapshot | undefined, current
     if (!prev) return current;
 
     const merged: ProfileSnapshot = { ...prev };
-    const basicFields: (keyof ProfileSnapshot)[] = [
+    // undefined means "unknown in this payload" — only defined fields overwrite
+    const overwriteFields: (keyof ProfileSnapshot)[] = [
         "username", "avatar", "discriminator", "global_name",
         "avatarDecoration", "avatarDecorationData",
         "nameplate", "nameplateData",
         "profileEffect", "profileEffectData",
-    ];
-
-    for (const field of basicFields) {
-        if (current[field] !== undefined) {
-            merged[field] = current[field] as any;
-        }
-    }
-    const profileFields: (keyof ProfileSnapshot)[] = [
         "bio", "banner", "banner_color", "pronouns",
         "theme_colors", "emoji", "connected_accounts",
     ];
 
-    for (const field of profileFields) {
+    for (const field of overwriteFields) {
         if (current[field] !== undefined) {
             merged[field] = current[field] as any;
         }

@@ -9,7 +9,7 @@ import { FormSwitchCompat, Text } from "./discordCompat";
 import { getUiModeClass, settings, type ScreenshotRedactMode } from "../settings";
 import { getUserConfig, persistUserConfig } from "../store";
 import { UserStalkerConfig } from "../types";
-import { redactDisplayName, redactMask, redactTag } from "../utils";
+import { displayNameOf, redactDisplayName, redactMask, redactTag } from "../utils";
 import { BellIcon } from "./Icons";
 
 const cl = classNameFactory("stalker-settings-");
@@ -218,7 +218,7 @@ export function UserStalkerSettingsModal({
         updateConfig("serverList", currentList.filter(id => id !== serverId));
     };
 
-    const rawName = user?.globalName || user?.global_name || user?.username || "User";
+    const rawName = displayNameOf(user);
     const displayName = redactDisplayName(rawName, redactMode, screenshotMode);
     const tagText = user?.username ? redactTag(user.username, redactMode, screenshotMode) : "";
 

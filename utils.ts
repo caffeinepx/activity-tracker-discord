@@ -2,9 +2,9 @@
 
 
 import { Logger } from "@utils/Logger";
-import { ApplicationStore } from "@webpack/common";
+import { ApplicationStore, PresenceStore } from "@webpack/common";
 
-import { isDebugEnabled, settings } from "./settings";
+import { getWhitelistedIds, getWhitelistedIdSet, isDebugEnabled, settings } from "./settings";
 
 const _logger = new Logger("Stalker", "#a7d46d");
 
@@ -33,21 +33,52 @@ export const logger = {
 };
 
 export function addToWhitelist(id: string) {
-    const items = settings.store.whitelistedIds ? settings.store.whitelistedIds.split(",").map(s => s.trim()).filter(Boolean) : [];
-    if (!items.includes(id)) items.push(id);
-    settings.store.whitelistedIds = items.join(",");
+    const items = getWhitelistedIds();
+    if (!items.includes(id)) {
+        settings.store.whitelistedIds = [...items, id].join(",");
+    }
 }
 
 export function removeFromWhitelist(id: string) {
-    const items = settings.store.whitelistedIds ? settings.store.whitelistedIds.split(",").map(s => s.trim()).filter(Boolean) : [];
-    const index = items.indexOf(id);
-    if (index !== -1) items.splice(index, 1);
-    settings.store.whitelistedIds = items.join(",");
+    const items = getWhitelistedIds();
+    if (items.includes(id)) {
+        settings.store.whitelistedIds = items.filter(x => x !== id).join(",");
+    }
 }
 
 export function isInWhitelist(id: string) {
-    const items = settings.store.whitelistedIds ? settings.store.whitelistedIds.split(",").map(s => s.trim()).filter(Boolean) : [];
-    return items.includes(id);
+    return getWhitelistedIdSet().has(id);
+}
+
+/** True for online/idle/dnd — offline, invisible and unknown are "not online". */
+export function isOnlineStatus(status?: string | null): boolean {
+    return !isOfflineStatus(status);
+}
+
+/** Discord CDN avatar URL (static png, as used for notification icons and row avatars). */
+export function cdnAvatarUrl(userId: string, avatarHash: string, size = 64): string {
+    return `https://cdn.discordapp.com/avatars/${userId}/${avatarHash}.png?size=${size}`;
+}
+
+/** Discord embed default avatar (0–5) from snowflake. */
+export function defaultDiscordAvatarUrl(userId?: string): string {
+    let idx = 0;
+    try {
+        if (userId) idx = Number((BigInt(userId) >> 22n) % 6n);
+    } catch { /* ignore */ }
+    return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+}
+
+/** Display name with the usual fallbacks (globalName → global_name → username). */
+export function displayNameOf(user: any, fallback = "User"): string {
+    return user?.globalName || user?.global_name || user?.username || fallback;
+}
+
+/** Merged client-status map for a user (per-platform statuses from PresenceStore). */
+export function getClientStatusSnapshot(userId: string): Record<string, string> {
+    const stateStatuses = (PresenceStore as any)?.getState?.()?.clientStatuses?.[userId];
+    const direct = (PresenceStore as any)?.getClientStatuses?.(userId);
+    return { ...(stateStatuses ?? {}), ...(direct ?? {}) };
 }
 export function getAvatarDecorationUrl(decorationData: { asset: string; skuId?: string; sku_id?: string; } | null | undefined): string | null {
     if (!decorationData?.asset) return null;
