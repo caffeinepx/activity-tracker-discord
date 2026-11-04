@@ -194,9 +194,13 @@ export function UserStalkerSettingsModal({
     const [config, setConfig] = useState<UserStalkerConfig>(() => getUserConfig(userId));
 
     const updateConfig = (key: keyof Omit<UserStalkerConfig, "userId">, value: any) => {
-        const newConfig = { ...config, [key]: value };
-        setConfig(newConfig);
-        persistUserConfig(userId, newConfig);
+        // Functional update — rapid toggles and the server-selector modal
+        // (whose closure captured an older config) must not revert other keys
+        setConfig(prev => {
+            const newConfig = { ...prev, [key]: value };
+            persistUserConfig(userId, newConfig);
+            return newConfig;
+        });
     };
 
     const openServerSelector = () => {

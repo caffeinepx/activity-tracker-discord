@@ -49,8 +49,12 @@ export async function readUserLogs(userId: string, cutoffMs?: number): Promise<P
         return await native.readLogs(userId, cutoffMs);
     }
     try {
-        const logs = await DataStore.get(`stalker-logs-${userId}`) as PresenceLogEntry[] | undefined;
-        if (!Array.isArray(logs)) return [];
+        const stored = await DataStore.get(`stalker-logs-${userId}`) as PresenceLogEntry[] | undefined;
+        // Include not-yet-flushed batched appends so reads never miss fresh entries
+        const pending = pendingWebAppends.get(userId);
+        const logs = pending?.length
+            ? [...pending, ...(Array.isArray(stored) ? stored : [])]
+            : (Array.isArray(stored) ? stored : []);
         if (cutoffMs) {
             return logs.filter(log => log.timestamp >= cutoffMs);
         }
@@ -61,6 +65,37 @@ export async function readUserLogs(userId: string, cutoffMs?: number): Promise<P
     }
 }
 
+// Web/DataStore appends are batched: the old path re-read and re-wrote the
+// full (up to 50k entry) array per log. Native jsonl appends are unaffected.
+const pendingWebAppends = new Map<string, PresenceLogEntry[]>();
+let webAppendFlushTimer: ReturnType<typeof setTimeout> | null = null;
+const WEB_APPEND_FLUSH_MS = 2000;
+
+async function flushWebAppends() {
+    if (webAppendFlushTimer != null) {
+        clearTimeout(webAppendFlushTimer);
+        webAppendFlushTimer = null;
+    }
+    if (!pendingWebAppends.size) return;
+    const batches = new Map(pendingWebAppends);
+    pendingWebAppends.clear();
+    for (const [userId, entries] of batches) {
+        try {
+            // Append without discarding history that failed to load
+            const existing = await DataStore.get(`stalker-logs-${userId}`) as PresenceLogEntry[] | undefined;
+            const next = [...entries, ...(Array.isArray(existing) ? existing : [])];
+            // Soft cap for browser storage only (native uses jsonl files)
+            const MAX_WEB_LOGS = 50_000;
+            await DataStore.set(
+                `stalker-logs-${userId}`,
+                next.length > MAX_WEB_LOGS ? next.slice(0, MAX_WEB_LOGS) : next
+            );
+        } catch (e) {
+            logger.error(`Failed to append web logs for user ${userId}`, e);
+        }
+    }
+}
+
 export async function appendUserLog(userId: string, entry: PresenceLogEntry, cutoffMs: number) {
     const native = getNativeHelper();
     if (native) {
@@ -68,18 +103,14 @@ export async function appendUserLog(userId: string, entry: PresenceLogEntry, cut
         await native.appendLog(userId, entry, cutoffMs);
         return;
     }
-    try {
-        // Web/DataStore: append without discarding history that failed to load
-        const existing = await readUserLogs(userId); // no cutoff — keep full store
-        const next = [entry, ...(Array.isArray(existing) ? existing : [])];
-        // Soft cap for browser storage only (native uses jsonl files)
-        const MAX_WEB_LOGS = 50_000;
-        await DataStore.set(
-            `stalker-logs-${userId}`,
-            next.length > MAX_WEB_LOGS ? next.slice(0, MAX_WEB_LOGS) : next
-        );
-    } catch (e) {
-        logger.error(`Failed to append web log for user ${userId}`, e);
+    const pending = pendingWebAppends.get(userId);
+    if (pending) {
+        pending.unshift(entry); // keep newest-first, matching stored order
+    } else {
+        pendingWebAppends.set(userId, [entry]);
+    }
+    if (webAppendFlushTimer == null) {
+        webAppendFlushTimer = setTimeout(() => { void flushWebAppends(); }, WEB_APPEND_FLUSH_MS);
     }
 }
 
@@ -472,7 +503,8 @@ export async function loadUserConfigs() {
         if (!saved) return;
         Object.entries(saved).forEach(([id, config]) => {
             if (config) {
-                userConfigs.set(id, config);
+                // Backfill any new default fields once at load time
+                userConfigs.set(id, { ...DEFAULT_USER_CONFIG, ...config, userId: id });
             }
         });
         logger.info(`Loaded ${userConfigs.size} user configs from storage`);
@@ -481,34 +513,39 @@ export async function loadUserConfigs() {
     }
 }
 
-export async function persistUserConfig(userId: string, config: UserStalkerConfig) {
-    userConfigs.set(userId, config);
+let userConfigPersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushUserConfigs() {
+    if (userConfigPersistTimer != null) {
+        clearTimeout(userConfigPersistTimer);
+        userConfigPersistTimer = null;
+    }
     DataStore.set(userConfigsStoreKey(), Object.fromEntries(userConfigs)).catch(e => {
-        logger.error("Failed to persist user config", e);
+        logger.error("Failed to persist user configs", e);
     });
 }
 
+export async function persistUserConfig(userId: string, config: UserStalkerConfig) {
+    userConfigs.set(userId, { ...DEFAULT_USER_CONFIG, ...config, userId });
+    // Trailing debounce — the whole map is one DataStore blob and some UI
+    // paths (text inputs) call this per keystroke.
+    if (userConfigPersistTimer == null) {
+        userConfigPersistTimer = setTimeout(flushUserConfigs, 500);
+    }
+}
+
+/**
+ * Read-only accessor: never writes to DataStore (it is called from render
+ * paths and the presence hot path). Defaults are backfilled at load/persist
+ * time; an unknown user gets an in-memory default that is only persisted
+ * when the user actually changes a setting.
+ */
 export function getUserConfig(userId: string): UserStalkerConfig {
-    if (!userConfigs.has(userId)) {
-        const newConfig: UserStalkerConfig = {
-            userId,
-            ...DEFAULT_USER_CONFIG
-        };
-        userConfigs.set(userId, newConfig);
-        persistUserConfig(userId, newConfig);
-        return newConfig;
-    }
-    const existing = userConfigs.get(userId)!;
-    const merged: UserStalkerConfig = {
-        ...DEFAULT_USER_CONFIG,
-        ...existing,
-        userId
-    };
-    if (JSON.stringify(existing) !== JSON.stringify(merged)) {
-        userConfigs.set(userId, merged);
-        persistUserConfig(userId, merged);
-    }
-    return merged;
+    const existing = userConfigs.get(userId);
+    if (existing) return existing;
+    const fresh: UserStalkerConfig = { userId, ...DEFAULT_USER_CONFIG };
+    userConfigs.set(userId, fresh);
+    return fresh;
 }
 export async function loadLastOfflineTimestamps() {
     try {
@@ -545,19 +582,36 @@ export async function loadProfileSnapshots() {
     }
 }
 
-export async function persistProfileSnapshot(userId: string, snapshot: ProfileSnapshot) {
-    lastKnownUsers.set(userId, snapshot);
+let profileSnapshotPersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushProfileSnapshots() {
+    if (profileSnapshotPersistTimer != null) {
+        clearTimeout(profileSnapshotPersistTimer);
+        profileSnapshotPersistTimer = null;
+    }
     DataStore.set(profileSnapshotsStoreKey(), Object.fromEntries(lastKnownUsers)).catch(e => {
-        logger.error("Failed to persist profile snapshot", e);
+        logger.error("Failed to persist profile snapshots", e);
     });
+}
+
+function scheduleProfileSnapshotPersist() {
+    // Trailing debounce — every write serializes ALL users' snapshots into one
+    // DataStore blob, and USER_PROFILE_FETCH_SUCCESS fires on every profile open.
+    if (profileSnapshotPersistTimer == null) {
+        profileSnapshotPersistTimer = setTimeout(flushProfileSnapshots, 1000);
+    }
+}
+
+export async function persistProfileSnapshot(userId: string, snapshot: ProfileSnapshot) {
+    if (lastKnownUsers.get(userId) === snapshot) return;
+    lastKnownUsers.set(userId, snapshot);
+    scheduleProfileSnapshotPersist();
 }
 
 /** Remove a user's snapshot both in memory and on disk (untracking must survive reloads). */
 export async function removeProfileSnapshot(userId: string) {
     if (!lastKnownUsers.delete(userId)) return;
-    DataStore.set(profileSnapshotsStoreKey(), Object.fromEntries(lastKnownUsers)).catch(e => {
-        logger.error("Failed to persist profile snapshot removal", e);
-    });
+    scheduleProfileSnapshotPersist();
 }
 
 // ── Profile asset archive (avatars / banners beside logs) ─────────────
@@ -810,6 +864,11 @@ export async function clearProfileSnapshots() {
  * (persisted state is reloaded by start()).
  */
 export function resetTrackerRuntimeState() {
+    // Flush debounced writes before dropping in-memory state
+    if (profileSnapshotPersistTimer != null) flushProfileSnapshots();
+    if (userConfigPersistTimer != null) flushUserConfigs();
+    void flushWebAppends();
+
     for (const pending of pendingActivityLogs.values()) clearTimeout(pending.timeout);
     pendingActivityLogs.clear();
     for (const pending of pendingProfileLogs.values()) clearTimeout(pending.timeout);
