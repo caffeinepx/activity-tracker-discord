@@ -2,9 +2,9 @@
 import { classNameFactory } from "@api/Styles";
 import { Button } from "@components/Button";
 import { ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
-import { GuildStore, NavigationRouter, PresenceStore, Tooltip, useEffect, useMemo, UserStore, useState } from "@webpack/common";
+import { GuildStore, NavigationRouter, PresenceStore, React, Tooltip, useEffect, useMemo, UserStore, useState, useStateFromStores } from "@webpack/common";
 
-import { getEffectiveAnimConfig } from "../lib/anim-config";
+import { getEffectiveAnimConfig, type EffectiveAnimConfig } from "../lib/anim-config";
 import {
     AnimatedGroup,
     AnimatedTabs,
@@ -16,7 +16,7 @@ import {
 } from "../lib/motion-primitives";
 import { animate } from "motion";
 import { getScreenshotRedactMode, getUiModeClass, getWhitelistedIds, isDebugEnabled, settings, type ScreenshotRedactMode } from "../settings";
-import { clearProfileSnapshots, deleteUserLogs, getNativeHelper, importPresenceLogsJson, isDesktopEnv, loadPresenceLogs, presenceLogListeners, presenceLogs, reloadUserPresenceLogs } from "../store";
+import { clearProfileSnapshots, deleteUserLogs, getNativeHelper, importPresenceLogsJson, isDesktopEnv, loadPresenceLogs, presenceLogListeners, presenceLogs, presenceLogsByUser, reloadUserPresenceLogs, userConfigListeners } from "../store";
 import { PresenceLogEntry } from "../types";
 import {
     formatTimestamp,
@@ -581,12 +581,25 @@ function EmptyState({ message, hint }: { message: string; hint?: string }) {
 }
 
 function LivePlatformStrip({ userId }: { userId: string }) {
-    const status = PresenceStore.getStatus(userId) as string | null;
-    const clientStatus = (() => {
+    // Subscribe to PresenceStore so the strip actually updates live
+    // (it previously only refreshed on unrelated parent re-renders)
+    const status = useStateFromStores([PresenceStore], () => PresenceStore.getStatus(userId) as string | null, [userId]);
+    const clientStatusKey = useStateFromStores([PresenceStore], () => {
         const stateStatuses = (PresenceStore as any)?.getState?.()?.clientStatuses?.[userId];
         const direct = (PresenceStore as any)?.getClientStatuses?.(userId);
-        return { ...(stateStatuses ?? {}), ...(direct ?? {}) } as Record<string, string>;
-    })();
+        const merged = { ...(stateStatuses ?? {}), ...(direct ?? {}) } as Record<string, string>;
+        return Object.entries(merged).map(([d, s]) => `${d}:${s}`).sort().join(",");
+    }, [userId]);
+    const clientStatus = useMemo(() => {
+        const out: Record<string, string> = {};
+        if (clientStatusKey) {
+            for (const pair of clientStatusKey.split(",")) {
+                const [d, s] = pair.split(":");
+                if (d && s) out[d] = s;
+            }
+        }
+        return out;
+    }, [clientStatusKey]);
     const statusKey = (status ?? "offline").toLowerCase();
     const anim = getEffectiveAnimConfig(userId);
     // Same BorderTrail as log chips — only on the sidebar presence badge
@@ -615,6 +628,211 @@ function LivePlatformStrip({ userId }: { userId: string }) {
     );
 }
 
+/**
+ * One log card. Memoized: with stable props (entries, anim config, handlers)
+ * an incoming event or filter toggle re-renders only the rows that changed,
+ * not every card in the day.
+ */
+const LogRow = React.memo(function LogRow({
+    entry,
+    section,
+    anim,
+    screenshotMode,
+    redactMode,
+    userLogs,
+    requestClose,
+}: {
+    entry: PresenceLogEntry;
+    section: SectionId;
+    anim: EffectiveAnimConfig;
+    screenshotMode: boolean;
+    redactMode: ScreenshotRedactMode;
+    /** Activity section only: that user's full log list for stop-time lookup */
+    userLogs?: PresenceLogEntry[];
+    requestClose: () => void;
+}) {
+    const statusKey = ((entry.currentStatus ?? entry.previousStatus ?? "online") as string).toLowerCase();
+    const hoverStatus =
+        section === "presence"
+            ? (statusKey === "idle" || statusKey === "dnd" || statusKey === "offline" || statusKey === "invisible"
+                ? statusKey
+                : "online")
+            : "brand";
+
+    return (
+        <div
+            className={`stalker-log-entry stalker-log-entry--section-${section} stalker-log-entry--hover-${hoverStatus}${entry.potentiallyInvisible ? " stalker-log-entry--suspicious" : ""}${(anim.statusFx && anim.continuousMode === "hover") ? " stalker-log-entry--fx-hover" : ""}`}
+        >
+            {anim.statusFx && entry.potentiallyInvisible && (
+                <GlowEffect
+                    colors={["#f23f43", "#7a1218"]}
+                    mode={anim.continuousMode === "always" ? "pulse" : "static"}
+                    continuousMode={anim.continuousMode}
+                    blurPx={anim.continuousMode === "subtle" ? 14 : 20}
+                />
+            )}
+            <div className="stalker-log-entry__header">
+                <div className="stalker-log-entry__identity">
+                    <UserAvatar
+                        userId={entry.userId}
+                        username={entry.username}
+                        screenshotMode={screenshotMode}
+                        redactMode={redactMode}
+                    />
+                    <div className="stalker-log-entry__identity-text">
+                        <Text variant="text-md/semibold" className="stalker-log-entry__header-name">
+                            <IdentityName
+                                text={redactDisplayName(entry.username, redactMode, screenshotMode)}
+                                screenshotMode={screenshotMode}
+                                redactMode={redactMode}
+                            />
+                        </Text>
+                        <span className="stalker-log-entry__time">{formatTimestamp(entry.timestamp)}</span>
+                    </div>
+                </div>
+                <div className="stalker-log-entry__header-right">
+                    {entry.potentiallyInvisible && (
+                        <Tooltip text="Went Online → Offline on mobile without Idle. Discord mobile normally idles first when AFK — this often means they set Invisible.">
+                            {tooltipProps => (
+                                <span {...tooltipProps} className="stalker-invisible-badge">
+                                    <WarningIcon />
+                                    Potentially invisible
+                                </span>
+                            )}
+                        </Tooltip>
+                    )}
+                    {section === "presence" || section === "rich"
+                        ? renderPresenceStatuses(entry)
+                        : section === "profile"
+                            ? renderProfileChangeBadges(entry)
+                            : null}
+                </div>
+            </div>
+
+            {entry.potentiallyInvisible && (
+                <div className="stalker-invisible-banner">
+                    <WarningIcon size={14} />
+                    <div>
+                        <span className="stalker-invisible-banner__text">Potentially invisible</span>
+                        <span className="stalker-invisible-banner__hint">
+                            Mobile jumped Online → Offline without Idle. Custom Idle/DND are ignored for this check.
+                        </span>
+                    </div>
+                </div>
+            )}
+
+            {section === "messages" && (() => {
+                const guild = entry.guildId ? GuildStore.getGuild(entry.guildId) : null;
+                const guildIcon = guild?.icon
+                    ? `https://cdn.discordapp.com/icons/${entry.guildId}/${guild.icon}.png?size=32`
+                    : null;
+                const channelName = entry.channelName ?? entry.channelId;
+                const jumpLink = entry.guildId && entry.channelId && entry.messageId
+                    ? `/channels/${entry.guildId}/${entry.channelId}/${entry.messageId}`
+                    : null;
+
+                return (
+                    <>
+                        <div className="stalker-message-context">
+                            {guildIcon ? (
+                                <img src={guildIcon} alt="" className="stalker-message-context__icon" />
+                            ) : (
+                                <div className="stalker-message-context__icon stalker-message-context__icon--fallback">
+                                    {entry.guildName?.charAt(0) ?? "?"}
+                                </div>
+                            )}
+                            <div className="stalker-message-context__meta">
+                                <Text variant="text-sm/semibold">{entry.guildName ?? "Unknown Server"}</Text>
+                                {channelName && (
+                                    <Text variant="text-xs/normal" color="header-secondary">#{channelName}</Text>
+                                )}
+                            </div>
+                            {jumpLink && (
+                                <Button
+                                    size="small"
+                                    variant="primary"
+                                    className="stalker-message-context__jump"
+                                    onClick={() => {
+                                        const root = document.querySelector(".stalker-history-root") as HTMLElement | null;
+                                        const go = () => {
+                                            try { requestClose(); } catch { /* ignore */ }
+                                            NavigationRouter.transitionTo(jumpLink);
+                                        };
+                                        if (root && anim.enabled && !anim.reducedMotion) {
+                                            root.classList.add("stalker-history-root--exiting");
+                                            // Short exit — don't wait for full settle before navigating
+                                            animate(root, { opacity: 0, scale: 0.98, y: 6 }, { duration: 0.1, ease: [0.4, 0, 1, 1] });
+                                            window.setTimeout(go, 70);
+                                        } else {
+                                            go();
+                                        }
+                                    }}
+                                >
+                                    Jump
+                                </Button>
+                            )}
+                        </div>
+                        {(entry as any).messageContent && (
+                            <div className="stalker-message-content">
+                                {(entry as any).messageContent}
+                            </div>
+                        )}
+                    </>
+                );
+            })()}
+
+            <div className="stalker-log-entry__meta">
+                {section === "presence" && getPresenceDurationChips(entry).map(chip => {
+                    const label = getDurationLabel(chip.durationMs);
+                    if (!label) return null;
+                    const plat = chip.device ? getPlatformLabel(chip.device) : null;
+                    const mainText = plat
+                        ? `${plat} ${getStatusLabel(chip.status)} ${label}`
+                        : `${getStatusLabel(chip.status)} ${label}`;
+                    const fullText = chip.ongoing ? `${mainText} · ongoing` : mainText;
+                    const trail = !!(anim.statusFx && chip.ongoing);
+                    return (
+                        <span
+                            key={chip.key}
+                            className={`stalker-meta-chip ${chipClassForStatus(chip.status)}${chip.ongoing ? " stalker-meta-chip--ongoing" : ""}${trail ? " stalker-meta-chip--trail" : ""}${trail && anim.continuousMode === "hover" ? " stalker-meta-chip--fx-hover" : ""}`}
+                            style={trail ? { ["--at-trail-color" as any]: statusTrailColor(chip.status) } : undefined}
+                            title={chip.ongoing
+                                ? "Still active on this platform at this time"
+                                : "How long that status lasted on this platform"}
+                        >
+                            {trail && (
+                                <BorderTrail
+                                    color={statusTrailColor(chip.status)}
+                                    size={16}
+                                    duration={anim.continuousMode === "always" ? 2.8 : 4.2}
+                                    mode={anim.continuousMode}
+                                />
+                            )}
+                            {trail ? (
+                                <TextShimmer
+                                    className="stalker-meta-chip__text"
+                                    mode={anim.continuousMode === "hover" ? "hover" : "always"}
+                                    duration={1.45}
+                                    highlightColor="#ffffff"
+                                >
+                                    {fullText}
+                                </TextShimmer>
+                            ) : (
+                                <span className="stalker-meta-chip__text">{fullText}</span>
+                            )}
+                        </span>
+                    );
+                })}
+                {section === "rich" && renderPresenceActivitySummary(entry, userLogs || [])}
+                {section !== "messages" && renderDeviceBadges(entry)}
+            </div>
+        </div>
+    );
+});
+
+/** How many rows render initially per day; "Show more" appends another chunk. */
+const ROW_CHUNK = 100;
+
 export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps: ModalProps; initialUserId?: string; }) {
     const [logs, setLogs] = useState<PresenceLogEntry[]>(presenceLogs);
     const [loading, setLoading] = useState(true);
@@ -637,10 +855,20 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
     ]);
     const uiModeClass = getUiModeClass(uiMode as any);
     const trackedIds = useMemo(() => getWhitelistedIds(), [whitelistedIds]);
-    // Recompute when plugin anim settings or scoped user change
+
+    // Per-user config changes (e.g. anim override from the settings modal
+    // opened out of this panel) bump this so `anim` doesn't go stale.
+    const [configVersion, setConfigVersion] = useState(0);
+    useEffect(() => {
+        const bump = () => setConfigVersion(v => v + 1);
+        userConfigListeners.add(bump);
+        return () => { userConfigListeners.delete(bump); };
+    }, []);
+
+    // Recompute when plugin anim settings, per-user override, or scoped user change
     const anim = useMemo(
         () => getEffectiveAnimConfig(filterUserId),
-        [filterUserId, enableAnimations, animLists, animFilters, animStatusFx, animProfileSpotlight, animContinuousMode]
+        [filterUserId, configVersion, enableAnimations, animLists, animFilters, animStatusFx, animProfileSpotlight, animContinuousMode]
     );
 
     const setRedactModePersist = (mode: ScreenshotRedactMode) => {
@@ -649,15 +877,6 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
             settings.store.screenshotRedactMode = mode;
         } catch { /* ignore */ }
     };
-
-    const userLogsMap = useMemo(() => {
-        const map = new Map<string, PresenceLogEntry[]>();
-        for (const log of logs) {
-            if (!map.has(log.userId)) map.set(log.userId, []);
-            map.get(log.userId)!.push(log);
-        }
-        return map;
-    }, [logs]);
 
     const [selectedSection, setSelectedSection] = useState<SectionId>("presence");
     const [dayOffset, setDayOffset] = useState(0);
@@ -702,30 +921,44 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
         return () => { presenceLogListeners.delete(updateLogs); };
     }, []);
 
-    const forUser = (entry: PresenceLogEntry) => {
-        if (filterUserId) return entry.userId === filterUserId;
+    // Stable predicate — derived memos below only re-run when the scope changes
+    const forUser = useMemo(() => {
+        if (filterUserId) return (entry: PresenceLogEntry) => entry.userId === filterUserId;
         // Combined mode: null → all tracked; [] → none; else subset
-        if (includedUserIds == null) return true;
-        return includedUserIds.includes(entry.userId);
-    };
+        if (includedUserIds == null) return (_entry: PresenceLogEntry) => true;
+        const included = new Set(includedUserIds);
+        return (entry: PresenceLogEntry) => included.has(entry.userId);
+    }, [filterUserId, includedUserIds]);
 
-    const presenceItems = logsForDay.filter(e =>
-        forUser(e)
-        && (e as any).type !== "profile"
-        && (e as any).type !== "message"
-        && (e as any).type !== "typing"
-        && (e.previousStatus !== undefined || e.currentStatus !== undefined || (e as any).deviceChange)
-    );
-    const basePresenceItems = presenceItems.filter(e =>
-        (e.previousStatus !== undefined && e.previousStatus !== e.currentStatus) || (e as any).deviceChange
-    );
-    const richActivityItems = presenceItems.filter(e => {
-        const hasActivities = Array.isArray((e as any).activities) && (e as any).activities.length > 0;
-        if (!hasActivities) return false;
-        return (e as any).activityChange === undefined || (e as any).activityChange === true;
-    });
-    const profileItems = logsForDay.filter(e => forUser(e) && ((e as any).type === "profile"));
-    const messageItems = logsForDay.filter(e => forUser(e) && (((e as any).type === "message") || (e.guildId && e.guildId !== "@me")));
+    // All section buckets in one pass (previously 5+ unmemoized filter passes per render)
+    const { basePresenceItems, richActivityItems, profileItems, messageItems } = useMemo(() => {
+        const basePresenceItems: PresenceLogEntry[] = [];
+        const richActivityItems: PresenceLogEntry[] = [];
+        const profileItems: PresenceLogEntry[] = [];
+        const messageItems: PresenceLogEntry[] = [];
+        for (const e of logsForDay) {
+            if (!forUser(e)) continue;
+            const type = (e as any).type;
+            if (type === "profile") profileItems.push(e);
+            if (type === "message" || (e.guildId && e.guildId !== "@me")) messageItems.push(e);
+            if (
+                type !== "profile" && type !== "message" && type !== "typing"
+                && (e.previousStatus !== undefined || e.currentStatus !== undefined || (e as any).deviceChange)
+            ) {
+                if ((e.previousStatus !== undefined && e.previousStatus !== e.currentStatus) || (e as any).deviceChange) {
+                    basePresenceItems.push(e);
+                }
+                const activities = (e as any).activities;
+                if (
+                    Array.isArray(activities) && activities.length > 0
+                    && ((e as any).activityChange === undefined || (e as any).activityChange === true)
+                ) {
+                    richActivityItems.push(e);
+                }
+            }
+        }
+        return { basePresenceItems, richActivityItems, profileItems, messageItems };
+    }, [logsForDay, forUser]);
 
     const filteredPresenceItems = useMemo(() => {
         if (platformFilter === "all") return basePresenceItems;
@@ -738,6 +971,11 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
         });
     }, [basePresenceItems, platformFilter]);
 
+    const dayLogsForScope = useMemo(
+        () => logsForDay.filter(forUser),
+        [logsForDay, forUser]
+    );
+
     const sectionCounts: Record<SectionId, number> = {
         presence: basePresenceItems.length,
         profile: profileItems.length,
@@ -746,7 +984,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
     };
 
     const totalChanges = basePresenceItems.length + profileItems.length + messageItems.length + richActivityItems.length;
-    const totalLoadedForScope = logs.filter(forUser).length;
+    const totalLoadedForScope = useMemo(() => logs.filter(forUser).length, [logs, forUser]);
     const filterUser = filterUserId ? UserStore.getUser(filterUserId) : null;
     const filterUsername = filterUser?.username ?? filterUserId;
 
@@ -871,194 +1109,32 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
 
     const listAnimKey = `${selectedSection}-${dayOffset}-${platformFilter}-${mainView}`;
 
-    const renderLogList = (items: PresenceLogEntry[], emptyMessage: string, renderExtra?: (entry: PresenceLogEntry) => React.ReactNode) => {
+    // Row cap: busy combined-mode days can hold 1000+ rows; only the first
+    // chunk mounts (and with it its tooltips/dialogs/animations) until asked.
+    const [visibleRows, setVisibleRows] = useState(ROW_CHUNK);
+    useEffect(() => { setVisibleRows(ROW_CHUNK); }, [listAnimKey]);
+
+    const renderLogList = (items: PresenceLogEntry[], emptyMessage: string) => {
         if (!items.length) return <EmptyState message={emptyMessage} hint={emptyHint} />;
 
-        const rows = items.map(entry => {
-                const statusKey = ((entry.currentStatus ?? entry.previousStatus ?? "online") as string).toLowerCase();
-                const hoverStatus =
-                    selectedSection === "presence"
-                        ? (statusKey === "idle" || statusKey === "dnd" || statusKey === "offline" || statusKey === "invisible"
-                            ? statusKey
-                            : "online")
-                        : "brand";
-                return (
-                    <div
-                        key={`${entry.userId}-${entry.timestamp}-${selectedSection}`}
-                        className={`stalker-log-entry stalker-log-entry--section-${selectedSection} stalker-log-entry--hover-${hoverStatus}${entry.potentiallyInvisible ? " stalker-log-entry--suspicious" : ""}${(anim.statusFx && anim.continuousMode === "hover") ? " stalker-log-entry--fx-hover" : ""}`}
-                    >
-                        {anim.statusFx && entry.potentiallyInvisible && (
-                            <GlowEffect
-                                colors={["#f23f43", "#7a1218"]}
-                                mode={anim.continuousMode === "always" ? "pulse" : "static"}
-                                continuousMode={anim.continuousMode}
-                                blurPx={anim.continuousMode === "subtle" ? 14 : 20}
-                            />
-                        )}
-                        <div className="stalker-log-entry__header">
-                            <div className="stalker-log-entry__identity">
-                                <UserAvatar
-                                    userId={entry.userId}
-                                    username={entry.username}
-                                    screenshotMode={screenshotMode}
-                                    redactMode={redactMode}
-                                />
-                                <div className="stalker-log-entry__identity-text">
-                                    <Text variant="text-md/semibold" className="stalker-log-entry__header-name">
-                                        <IdentityName
-                                            text={redactDisplayName(entry.username, redactMode, screenshotMode)}
-                                            screenshotMode={screenshotMode}
-                                            redactMode={redactMode}
-                                        />
-                                    </Text>
-                                    <span className="stalker-log-entry__time">{formatTimestamp(entry.timestamp)}</span>
-                                </div>
-                            </div>
-                            <div className="stalker-log-entry__header-right">
-                                {entry.potentiallyInvisible && (
-                                    <Tooltip text="Went Online → Offline on mobile without Idle. Discord mobile normally idles first when AFK — this often means they set Invisible.">
-                                        {tooltipProps => (
-                                            <span {...tooltipProps} className="stalker-invisible-badge">
-                                                <WarningIcon />
-                                                Potentially invisible
-                                            </span>
-                                        )}
-                                    </Tooltip>
-                                )}
-                                {selectedSection === "presence" || selectedSection === "rich"
-                                    ? renderPresenceStatuses(entry)
-                                    : selectedSection === "profile"
-                                        ? renderProfileChangeBadges(entry)
-                                        : null}
-                            </div>
-                        </div>
-
-                        {entry.potentiallyInvisible && (
-                            <div className="stalker-invisible-banner">
-                                <WarningIcon size={14} />
-                                <div>
-                                    <span className="stalker-invisible-banner__text">Potentially invisible</span>
-                                    <span className="stalker-invisible-banner__hint">
-                                        Mobile jumped Online → Offline without Idle. Custom Idle/DND are ignored for this check.
-                                    </span>
-                                </div>
-                            </div>
-                        )}
-
-                        {selectedSection === "messages" && (() => {
-                            const guild = entry.guildId ? GuildStore.getGuild(entry.guildId) : null;
-                            const guildIcon = guild?.icon
-                                ? `https://cdn.discordapp.com/icons/${entry.guildId}/${guild.icon}.png?size=32`
-                                : null;
-                            const channelName = entry.channelName ?? entry.channelId;
-                            const jumpLink = entry.guildId && entry.channelId && entry.messageId
-                                ? `/channels/${entry.guildId}/${entry.channelId}/${entry.messageId}`
-                                : null;
-
-                            return (
-                                <>
-                                    <div className="stalker-message-context">
-                                        {guildIcon ? (
-                                            <img src={guildIcon} alt="" className="stalker-message-context__icon" />
-                                        ) : (
-                                            <div className="stalker-message-context__icon stalker-message-context__icon--fallback">
-                                                {entry.guildName?.charAt(0) ?? "?"}
-                                            </div>
-                                        )}
-                                        <div className="stalker-message-context__meta">
-                                            <Text variant="text-sm/semibold">{entry.guildName ?? "Unknown Server"}</Text>
-                                            {channelName && (
-                                                <Text variant="text-xs/normal" color="header-secondary">#{channelName}</Text>
-                                            )}
-                                        </div>
-                                        {jumpLink && (
-                                            <Button
-                                                size="small"
-                                                variant="primary"
-                                                className="stalker-message-context__jump"
-                                                onClick={() => {
-                                                    const root = document.querySelector(".stalker-history-root") as HTMLElement | null;
-                                                    const go = () => {
-                                                        try { modalProps.onClose(); } catch { /* ignore */ }
-                                                        NavigationRouter.transitionTo(jumpLink);
-                                                    };
-                                                    if (root && anim.enabled && !anim.reducedMotion) {
-                                                        root.classList.add("stalker-history-root--exiting");
-                                                        // Short exit — don't wait for full settle before navigating
-                                                        animate(root, { opacity: 0, scale: 0.98, y: 6 }, { duration: 0.1, ease: [0.4, 0, 1, 1] });
-                                                        window.setTimeout(go, 70);
-                                                    } else {
-                                                        go();
-                                                    }
-                                                }}
-                                            >
-                                                Jump
-                                            </Button>
-                                        )}
-                                    </div>
-                                    {(entry as any).messageContent && (
-                                        <div className="stalker-message-content">
-                                            {(entry as any).messageContent}
-                                        </div>
-                                    )}
-                                </>
-                            );
-                        })()}
-
-                        <div className="stalker-log-entry__meta">
-                            {selectedSection === "presence" && getPresenceDurationChips(entry).map(chip => {
-                                const label = getDurationLabel(chip.durationMs);
-                                if (!label) return null;
-                                const plat = chip.device ? getPlatformLabel(chip.device) : null;
-                                const mainText = plat
-                                    ? `${plat} ${getStatusLabel(chip.status)} ${label}`
-                                    : `${getStatusLabel(chip.status)} ${label}`;
-                                const fullText = chip.ongoing ? `${mainText} · ongoing` : mainText;
-                                const trail = !!(anim.statusFx && chip.ongoing);
-                                return (
-                                    <span
-                                        key={chip.key}
-                                        className={`stalker-meta-chip ${chipClassForStatus(chip.status)}${chip.ongoing ? " stalker-meta-chip--ongoing" : ""}${trail ? " stalker-meta-chip--trail" : ""}${trail && anim.continuousMode === "hover" ? " stalker-meta-chip--fx-hover" : ""}`}
-                                        style={trail ? { ["--at-trail-color" as any]: statusTrailColor(chip.status) } : undefined}
-                                        title={chip.ongoing
-                                            ? "Still active on this platform at this time"
-                                            : "How long that status lasted on this platform"}
-                                    >
-                                        {trail && (
-                                            <BorderTrail
-                                                color={statusTrailColor(chip.status)}
-                                                size={16}
-                                                duration={anim.continuousMode === "always" ? 2.8 : 4.2}
-                                                mode={anim.continuousMode}
-                                            />
-                                        )}
-                                        {trail ? (
-                                            <TextShimmer
-                                                className="stalker-meta-chip__text"
-                                                mode={anim.continuousMode === "hover" ? "hover" : "always"}
-                                                duration={1.45}
-                                                highlightColor="#ffffff"
-                                            >
-                                                {fullText}
-                                            </TextShimmer>
-                                        ) : (
-                                            <span className="stalker-meta-chip__text">{fullText}</span>
-                                        )}
-                                    </span>
-                                );
-                            })}
-                            {selectedSection === "rich" && renderPresenceActivitySummary(entry, userLogsMap.get(entry.userId) || [])}
-                            {selectedSection !== "messages" && renderDeviceBadges(entry)}
-                            {renderExtra?.(entry)}
-                        </div>
-                    </div>
-                );
-                });
+        const shown = items.length > visibleRows ? items.slice(0, visibleRows) : items;
+        const rows = shown.map(entry => (
+            <LogRow
+                key={`${entry.userId}-${entry.timestamp}-${(entry as any).type ?? "presence"}-${entry.activitySummary ?? ""}`}
+                entry={entry}
+                section={selectedSection}
+                anim={anim}
+                screenshotMode={screenshotMode}
+                redactMode={redactMode}
+                userLogs={selectedSection === "rich" ? presenceLogsByUser.get(entry.userId) : undefined}
+                requestClose={modalProps.onClose}
+            />
+        ));
 
         return (
             // Discord's ScrollerThin renders null when its webpack finder misses after a client update.
             <div className="stalker-log-list">
-                {anim.lists && items.length <= 24 ? (
+                {anim.lists && shown.length <= 24 ? (
                     <AnimatedGroup
                         className="stalker-log-list-anim"
                         animationKey={listAnimKey}
@@ -1071,6 +1147,15 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                     </AnimatedGroup>
                 ) : (
                     <div className="stalker-log-list-anim">{rows}</div>
+                )}
+                {items.length > shown.length && (
+                    <button
+                        type="button"
+                        className="stalker-log-list__more"
+                        onClick={() => setVisibleRows(v => v + ROW_CHUNK)}
+                    >
+                        Show {Math.min(ROW_CHUNK, items.length - shown.length)} more ({items.length - shown.length} remaining)
+                    </button>
                 )}
             </div>
         );
@@ -1402,7 +1487,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                                     {mainView === "insights" ? (
                                         <ActivityInsightsPanel
                                             userId={filterUserId}
-                                            dayLogs={logsForDay.filter(forUser)}
+                                            dayLogs={dayLogsForScope}
                                             dayStart={dayRange.start}
                                             dayEnd={dayRange.end}
                                             dayLabel={dayLabel}

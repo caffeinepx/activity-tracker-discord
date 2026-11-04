@@ -525,8 +525,14 @@ function flushUserConfigs() {
     });
 }
 
+/** Notified (sync) whenever a user config changes — lets open panels refresh derived state. */
+export const userConfigListeners = new Set<() => void>();
+
 export async function persistUserConfig(userId: string, config: UserStalkerConfig) {
     userConfigs.set(userId, { ...DEFAULT_USER_CONFIG, ...config, userId });
+    for (const listener of userConfigListeners) {
+        try { listener(); } catch { /* listener errors must not break saving */ }
+    }
     // Trailing debounce — the whole map is one DataStore blob and some UI
     // paths (text inputs) call this per keystroke.
     if (userConfigPersistTimer == null) {
