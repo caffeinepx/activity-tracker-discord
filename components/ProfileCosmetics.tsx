@@ -194,11 +194,3 @@ export function CosmeticsUserIsland({
         </div>
     );
 }
-
-/**
- * @deprecated ProfileCard now renders nameplate/deco/effect inline.
- * Kept as a no-op export so older imports don't break.
- */
-export function SnapshotCosmeticsExtras(_props: { snapshot: ProfileSnapshot; userId?: string; }) {
-    return null;
-}

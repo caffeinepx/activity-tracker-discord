@@ -757,31 +757,29 @@ export default definePlugin({
 
                 let content = payload?.content ?? msg.content ?? "";
                 const limit = 100;
-                if (limit > 0 && content.length > limit) content = content.slice(0, limit) + "...";
+                if (content.length > limit) content = content.slice(0, limit) + "...";
 
                 const user = UserStore.getUser(authorId) ?? author;
-                const guildName = guildId ? GuildStore?.getGuild?.(guildId)?.name : undefined;
+                const guildName = GuildStore?.getGuild?.(guildId)?.name;
 
-                if (userConfig.logMessages) {
-                    addPresenceLog({
-                        userId: authorId,
-                        username: user?.username ?? author?.username ?? "unknown",
-                        discriminator: user?.discriminator ?? author?.discriminator,
-                        timestamp: Date.now(),
-                        previousStatus: undefined,
-                        currentStatus: PresenceStore.getStatus(authorId) ?? null,
-                        guildId,
-                        clientStatus: {},
-                        activitySummary: "message",
-                        clientStatusSummary: undefined,
-                        guildName: guildName ?? null,
-                        type: "message",
-                        channelId,
-                        messageContent: content,
-                        messageId,
-                        channelName
-                    } as any);
-                }
+                addPresenceLog({
+                    userId: authorId,
+                    username: user?.username ?? author?.username ?? "unknown",
+                    discriminator: user?.discriminator ?? author?.discriminator,
+                    timestamp: Date.now(),
+                    previousStatus: undefined,
+                    currentStatus: PresenceStore.getStatus(authorId) ?? null,
+                    guildId,
+                    clientStatus: {},
+                    activitySummary: "message",
+                    clientStatusSummary: undefined,
+                    guildName: guildName ?? null,
+                    type: "message",
+                    channelId,
+                    messageContent: content,
+                    messageId,
+                    channelName
+                } as any);
 
                 typingCooldowns.set(authorId, Date.now() + 20_000);
 

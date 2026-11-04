@@ -9,6 +9,7 @@ import { GuildStore, RestAPI, UserStore } from "@webpack/common";
 import { getRetentionCutoffMs, getWhitelistedIds, isDebugEnabled } from "./settings";
 import { MutualFriendRef, MutualGuildRef, PresenceLogEntry, ProfileChanges, ProfileEffectData, ProfileSnapshot, UserStalkerConfig } from "./types";
 import {
+    addToWhitelist,
     buildPresenceNotifyCopy,
     extractProfileCosmetics,
     formatTimestamp,
@@ -17,7 +18,6 @@ import {
     logger,
     hasProfileThemeColors,
     pickEffectOverlayUrl,
-    resolveProfileEffectPreview,
     resolveTrackedBannerColor,
     statusMatchesNotifyToggle,
 } from "./utils";
@@ -39,9 +39,6 @@ export function getNativeHelper(): PluginNative<typeof import("./native")> | nul
 export function isDesktopEnv() {
     return !!getNativeHelper();
 }
-
-/** Prefer isDesktopEnv() — this is updated on each loadPresenceLogs call */
-export let isDesktop = false;
 
 export async function readUserLogs(userId: string, cutoffMs?: number): Promise<PresenceLogEntry[]> {
     const native = getNativeHelper();
@@ -207,7 +204,6 @@ export async function importPresenceLogsJson(raw: unknown): Promise<{
         throw new Error("No valid log entries found (need userId + timestamp)");
     }
 
-    const { addToWhitelist } = await import("./utils");
     const perUser: Record<string, number> = {};
     let entryCount = 0;
 
@@ -235,11 +231,8 @@ export async function importPresenceLogsJson(raw: unknown): Promise<{
 const lastOfflineStoreKey = () => "stalker-last-offline";
 const profileSnapshotsStoreKey = () => "stalker-profile-snapshots";
 const userConfigsStoreKey = () => "stalker-user-configs";
-const notificationOverridesKey = () => "stalker-notify-ids";
 export const lastOnlineTimestamps = new Map<string, number>();
 export const lastOfflineTimestamps = new Map<string, number>();
-export const offlineDurations = new Map<string, number>();
-export const onlineDurations = new Map<string, number>();
 export const recentCurrentUserMessages = new Map<string, number>();
 export const lastKnownUsers = new Map<string, ProfileSnapshot>();
 export const userConfigs = new Map<string, UserStalkerConfig>();
@@ -344,10 +337,7 @@ export function updateDeviceTimings(userId: string, currentStatus: string | null
 }
 
 export const typingCooldowns = new Map<string, number>();
-export const pendingOnlineLogs = new Map<string, { timeout: ReturnType<typeof setTimeout>; entry: any; }>();
 export const pendingActivityLogs = new Map<string, { timeout: ReturnType<typeof setTimeout>; entry: any; }>();
-export const activityLogCooldowns = new Map<string, number>();
-export const notificationOverrideIds = new Set<string>();
 const DEFAULT_USER_CONFIG: Omit<UserStalkerConfig, "userId"> = {
     logPresenceChanges: true,
     logProfileChanges: true,
@@ -839,16 +829,6 @@ export async function resolveProfileEffectOverlayUrl(
         } catch { /* fall through */ }
     }
     return enriched?.effectSrc || pickEffectOverlayUrl(enriched) || null;
-}
-
-/** @deprecated use resolveProfileEffectOverlayUrl — kept for callers expecting preview meta */
-export async function resolveProfileEffectDisplay(
-    userId: string,
-    effect: ProfileEffectData | string | null | undefined
-) {
-    const preview = resolveProfileEffectPreview(effect);
-    const overlayUrl = await resolveProfileEffectOverlayUrl(userId, effect);
-    return preview ? { ...preview, effectUrl: overlayUrl || preview.effectUrl } : null;
 }
 
 export async function clearProfileSnapshots() {
@@ -1353,9 +1333,6 @@ export function queueProfileChangeLog(opts: {
 }
 export async function loadPresenceLogs() {
     try {
-        // Refresh desktop detection after native helpers are registered
-        isDesktop = !!getNativeHelper();
-
         const userIds = getWhitelistedIds();
         const cutoffMs = getRetentionCutoffMs();
         const native = getNativeHelper();
@@ -1379,12 +1356,6 @@ export async function loadPresenceLogs() {
 
         setPresenceLogs(allLogs);
         logger.info(`Loaded ${allLogs.length} presence logs total`);
-
-        const overrides = await DataStore.get(notificationOverridesKey()) as string[] | undefined;
-        if (Array.isArray(overrides)) {
-            notificationOverrideIds.clear();
-            overrides.forEach(id => notificationOverrideIds.add(id));
-        }
     } catch (e) {
         logger.error("Failed to load presence logs", e);
     }

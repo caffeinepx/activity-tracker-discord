@@ -210,11 +210,6 @@ export async function deleteLogs(_event: IpcMainInvokeEvent, userId: string) {
     }
 }
 
-/** Optional: list which dirs were scanned (for debug / Open Logs UX). */
-export async function listLogDirs(_event: IpcMainInvokeEvent): Promise<string[]> {
-    return getReadableLogDirs();
-}
-
 /**
  * Intentional full write after a merge/import.
  * Reads existing history from all known dirs, merges with `entries`, writes once
@@ -350,16 +345,6 @@ export async function readProfileAsset(
     }
 }
 
-export async function hasProfileAsset(
-    _event: IpcMainInvokeEvent,
-    userId: string,
-    kind: ProfileAssetKind,
-    hash: string
-): Promise<boolean> {
-    if (!userId || !hash) return false;
-    return !!(await findExistingAssetPath(userId, kind, hash));
-}
-
 // ── Arbitrary URL assets (profile effects from collectibles-shop / assets/content) ──
 
 function urlAssetFileName(kind: string, id: string): string {
@@ -457,14 +442,4 @@ export async function readUrlAsset(
         console.error("readUrlAsset failed", userId, kind, id, e);
         return null;
     }
-}
-
-export async function hasUrlAsset(
-    _event: IpcMainInvokeEvent,
-    userId: string,
-    kind: string,
-    id: string
-): Promise<boolean> {
-    if (!userId || !kind || !id) return false;
-    return !!(await findExistingUrlAssetPath(userId, kind, id));
 }
