@@ -61,6 +61,8 @@ export function CursorFollow({
     const pos = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
     const target = useRef({ x: 0, y: 0 });
     const raf = useRef(0);
+    const lastTime = useRef<number | undefined>(undefined);
+    const running = useRef(false);
 
     useEffect(() => {
         const anchor = anchorRef.current;
@@ -77,24 +79,56 @@ export function CursorFollow({
             cursor.style.transform = `translate(${pos.current.x}px, ${pos.current.y}px) ${offset}`;
         };
 
+        const stopLoop = () => {
+            cancelAnimationFrame(raf.current);
+            running.current = false;
+            lastTime.current = undefined;
+        };
+
         const tick = (now: number) => {
-            const last = (tick as any)._t as number | undefined;
-            (tick as any)._t = now;
+            const last = lastTime.current;
+            lastTime.current = now;
             const dt = Math.min(0.032, Math.max(0.008, last ? (now - last) / 1000 : 0.016));
             if (reduced) {
                 pos.current.x = target.current.x;
                 pos.current.y = target.current.y;
                 pos.current.vx = 0;
                 pos.current.vy = 0;
-            } else {
-                const ax = stiffness * (target.current.x - pos.current.x) - damping * pos.current.vx;
-                const ay = stiffness * (target.current.y - pos.current.y) - damping * pos.current.vy;
-                pos.current.vx += ax * dt;
-                pos.current.vy += ay * dt;
-                pos.current.x += pos.current.vx * dt;
-                pos.current.y += pos.current.vy * dt;
+                paint();
+                running.current = false;
+                return;
             }
+            const ax = stiffness * (target.current.x - pos.current.x) - damping * pos.current.vx;
+            const ay = stiffness * (target.current.y - pos.current.y) - damping * pos.current.vy;
+            pos.current.vx += ax * dt;
+            pos.current.vy += ay * dt;
+            pos.current.x += pos.current.vx * dt;
+            pos.current.y += pos.current.vy * dt;
             paint();
+
+            // Spring settled and pointer still — idle instead of burning a
+            // frame loop until mouseleave; any move restarts the loop.
+            const settled =
+                Math.abs(target.current.x - pos.current.x) < 0.1
+                && Math.abs(target.current.y - pos.current.y) < 0.1
+                && Math.abs(pos.current.vx) < 0.5
+                && Math.abs(pos.current.vy) < 0.5;
+            if (settled) {
+                pos.current.x = target.current.x;
+                pos.current.y = target.current.y;
+                pos.current.vx = 0;
+                pos.current.vy = 0;
+                paint();
+                running.current = false;
+                return;
+            }
+            raf.current = requestAnimationFrame(tick);
+        };
+
+        const startLoop = () => {
+            if (running.current) return;
+            running.current = true;
+            lastTime.current = undefined;
             raf.current = requestAnimationFrame(tick);
         };
 
@@ -109,16 +143,17 @@ export function CursorFollow({
             parent.style.cursor = "none";
             place(event.clientX, event.clientY, true);
             setVisible(true);
-            cancelAnimationFrame(raf.current);
-            raf.current = requestAnimationFrame(tick);
+            stopLoop();
+            startLoop();
         };
         const onMove = (event: MouseEvent) => {
             place(event.clientX, event.clientY, false);
+            startLoop();
         };
         const onLeave = () => {
             parent.style.cursor = prevCursor;
             setVisible(false);
-            cancelAnimationFrame(raf.current);
+            stopLoop();
         };
 
         parent.addEventListener("mouseenter", onEnter);
@@ -126,7 +161,7 @@ export function CursorFollow({
         parent.addEventListener("mouseleave", onLeave);
 
         return () => {
-            cancelAnimationFrame(raf.current);
+            stopLoop();
             parent.removeEventListener("mouseenter", onEnter);
             parent.removeEventListener("mousemove", onMove);
             parent.removeEventListener("mouseleave", onLeave);

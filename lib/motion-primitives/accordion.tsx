@@ -46,7 +46,10 @@ export function Accordion({ open, children, className }: AccordionProps) {
         }
         outer.style.maxHeight = "0px";
         outer.style.opacity = "0";
-    }, [open, children]);
+        // `children` excluded: it re-measured scrollHeight on every parent
+        // render. Once opened, maxHeight is cleared to "none" so content
+        // growth is never clipped anyway.
+    }, [open]);
 
     return (
         <div

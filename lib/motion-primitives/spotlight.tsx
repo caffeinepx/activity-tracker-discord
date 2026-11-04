@@ -33,28 +33,41 @@ export function Spotlight({
         parentRef.current = parent;
 
         const prevPos = parent.style.position;
-        if (getComputedStyle(parent).position === "static") {
+        const changedPosition = getComputedStyle(parent).position === "static";
+        if (changedPosition) {
             parent.style.position = "relative";
         }
 
+        // Batch to one layout read + write per frame — raw mousemove caused
+        // read-after-write layout thrash on a blurred element.
+        let frame = 0;
+        let pending: { x: number; y: number } | null = null;
         const onMove = (e: MouseEvent) => {
-            const rect = parent.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-            spot.style.opacity = "1";
-            spot.style.left = `${x - size / 2}px`;
-            spot.style.top = `${y - size / 2}px`;
+            pending = { x: e.clientX, y: e.clientY };
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                if (!pending) return;
+                const rect = parent.getBoundingClientRect();
+                spot.style.opacity = "1";
+                spot.style.left = `${pending.x - rect.left - size / 2}px`;
+                spot.style.top = `${pending.y - rect.top - size / 2}px`;
+            });
         };
         const onLeave = () => {
+            pending = null;
             spot.style.opacity = "0";
         };
 
         parent.addEventListener("mousemove", onMove);
         parent.addEventListener("mouseleave", onLeave);
         return () => {
+            cancelAnimationFrame(frame);
             parent.removeEventListener("mousemove", onMove);
             parent.removeEventListener("mouseleave", onLeave);
-            if (prevPos) parent.style.position = prevPos;
+            // Restore the exact prior inline value (including empty string) —
+            // the old check left `position: relative` behind permanently.
+            if (changedPosition) parent.style.position = prevPos;
         };
     }, [enabled, size]);
 

@@ -95,7 +95,10 @@ export function AnimatedTabs({
             root.removeEventListener("mouseleave", onLeave);
             controlsRef.current?.stop();
         };
-    }, [enabled, children, layoutKey]);
+        // `children` deliberately excluded: with it, every parent render
+        // re-attached listeners and re-measured (forced layout). layoutKey
+        // is the explicit re-measure signal.
+    }, [enabled, layoutKey]);
 
     return (
         <div ref={rootRef} className={cn("at-tabs", className)}>
