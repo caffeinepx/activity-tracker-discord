@@ -93,6 +93,15 @@ A Vencord / Equicord plugin that logs presence, activity, profile changes, and m
 
 ## Changelog
 
+### 2026-11-04 — Performance overhaul
+- Presence listener rewritten: cheap early-outs, cached snapshots, no more duplicate logs from overlapping events
+- New log entries no longer embed the whole session's device history (files grew quadratically before — one 18 MB log file held only ~16k entries)
+- History modal: memoized everything, rows are memoized components, days cap at 100 rows with "Show more"
+- All whole-blob storage writes debounced; log loading parallelized; no full re-read on every modal open
+- Motion-primitives tuned (idle cursor spring, batched spotlight, shared observers, off-screen pause) — library and all animations kept
+- Dead code and ~450 lines of dead CSS removed; duplicated helpers consolidated
+- Fixes: untracking now persists, custom-status change no longer re-captures profiles forever, rapid settings toggles no longer revert
+
 ### 2026-08-28 — Animation overhaul
 - Added motion-primitives–style animations via the `motion` package (Equicord-safe adapters)
 - Plugin + per-user animation settings (lists, filters, status FX, profile spotlight, continuous mode)
