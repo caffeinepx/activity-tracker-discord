@@ -7,6 +7,7 @@ import { GuildStore, NavigationRouter, PresenceStore, Tooltip, useEffect, useMem
 import { getEffectiveAnimConfig } from "../lib/anim-config";
 import {
     AnimatedGroup,
+    AnimatedTabs,
     BorderTrail,
     GlowEffect,
     SegmentedControl,
@@ -1101,95 +1102,108 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                                 redactMode={redactMode}
                             />
                         )}
-                        <Tooltip text={mainView === "insights" ? "Back to activity log" : "Day timeline & stats"}>
-                            {tooltipProps => (
-                                <button
-                                    {...tooltipProps}
-                                    type="button"
-                                    className={`stalker-icon-btn stalker-insights-toggle${mainView === "insights" ? " stalker-insights-toggle--on" : ""}`}
-                                    onClick={() => setMainView(v => (v === "insights" ? "logs" : "insights"))}
-                                    aria-pressed={mainView === "insights"}
-                                    aria-label="Day timeline and stats"
-                                >
-                                    {/* Chart / timeline icon */}
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M3 3h2v18H3V3zm4 10h2v8H7v-8zm4-6h2v14h-2V7zm4 3h2v11h-2V10zm4-5h2v16h-2V5z" />
-                                    </svg>
-                                </button>
-                            )}
-                        </Tooltip>
-                        <div className="stalker-ss-controls">
-                            <Tooltip text={screenshotMode ? "Screenshot mode on — identities hidden" : "Screenshot mode — hide PFPs & names"}>
-                                {tooltipProps => (
-                                    <button
-                                        {...tooltipProps}
-                                        type="button"
-                                        className={`stalker-icon-btn stalker-ss-toggle${screenshotMode ? " stalker-ss-toggle--on" : ""}`}
-                                        onClick={() => {
-                                            setScreenshotMode(v => !v);
-                                            if (!screenshotMode) setShowSsMenu(true);
-                                            else setShowSsMenu(false);
-                                        }}
-                                        aria-pressed={screenshotMode}
-                                        aria-label="Screenshot mode"
-                                    >
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                                            <path d="M20 5h-3.2l-1.2-1.6c-.3-.4-.8-.4-1.2-.4H9.6c-.4 0-.9.1-1.2.4L7.2 5H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 13H4V7h4.1l1.5-2h5l1.4 2H20v11zM12 8c-2.2 0-4 1.8-4 4s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4zm0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
-                                        </svg>
-                                    </button>
-                                )}
-                            </Tooltip>
-                            {screenshotMode && (
-                                <div className="stalker-ss-mode-wrap">
-                                    <button
-                                        type="button"
-                                        className="stalker-ss-mode-btn"
-                                        onClick={() => setShowSsMenu(v => !v)}
-                                    >
-                                        {REDACT_MODES.find(m => m.id === redactMode)?.label ?? "Redact"}
-                                        <span className="stalker-ss-mode-caret">▾</span>
-                                    </button>
-                                    {showSsMenu && (
-                                        <div className="stalker-ss-mode-menu" role="menu">
-                                            {REDACT_MODES.map(m => (
-                                                <button
-                                                    key={m.id}
-                                                    type="button"
-                                                    role="menuitemradio"
-                                                    aria-checked={redactMode === m.id}
-                                                    className={`stalker-ss-mode-item${redactMode === m.id ? " stalker-ss-mode-item--active" : ""}`}
-                                                    onClick={() => {
-                                                        setRedactModePersist(m.id);
-                                                        setShowSsMenu(false);
-                                                    }}
-                                                >
-                                                    <span className="stalker-ss-mode-item__label">{m.label}</span>
-                                                    <span className="stalker-ss-mode-item__hint">{m.hint}</span>
-                                                </button>
-                                            ))}
+                        <div className="stalker-head-tabs-host">
+                            <AnimatedTabs
+                                className="stalker-head-tabs"
+                                enabled={anim.enabled}
+                                layoutKey={`${mainView}-${screenshotMode}-${!!filterUserId}`}
+                            >
+                                <div data-at-tab="insights" className="at-tabs__item">
+                                    <Tooltip text={mainView === "insights" ? "Back to activity log" : "Day timeline & stats"}>
+                                        {tooltipProps => (
+                                            <button
+                                                {...tooltipProps}
+                                                type="button"
+                                                className={`stalker-icon-btn stalker-insights-toggle${mainView === "insights" ? " stalker-insights-toggle--on" : ""}`}
+                                                onClick={() => setMainView(v => (v === "insights" ? "logs" : "insights"))}
+                                                aria-pressed={mainView === "insights"}
+                                                aria-label="Day timeline and stats"
+                                            >
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                                    <path d="M3 3h2v18H3V3zm4 10h2v8H7v-8zm4-6h2v14h-2V7zm4 3h2v11h-2V10zm4-5h2v16h-2V5z" />
+                                                </svg>
+                                            </button>
+                                        )}
+                                    </Tooltip>
+                                </div>
+                                <div data-at-tab="screenshot" className="at-tabs__item stalker-ss-controls">
+                                    <Tooltip text={screenshotMode ? "Screenshot mode on — identities hidden" : "Screenshot mode — hide PFPs & names"}>
+                                        {tooltipProps => (
+                                            <button
+                                                {...tooltipProps}
+                                                type="button"
+                                                className={`stalker-icon-btn stalker-ss-toggle${screenshotMode ? " stalker-ss-toggle--on" : ""}`}
+                                                onClick={() => {
+                                                    setScreenshotMode(v => !v);
+                                                    setShowSsMenu(false);
+                                                }}
+                                                aria-pressed={screenshotMode}
+                                                aria-label="Screenshot mode"
+                                            >
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                                    <path d="M20 5h-3.2l-1.2-1.6c-.3-.4-.8-.4-1.2-.4H9.6c-.4 0-.9.1-1.2.4L7.2 5H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 13H4V7h4.1l1.5-2h5l1.4 2H20v11zM12 8c-2.2 0-4 1.8-4 4s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4zm0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
+                                                </svg>
+                                            </button>
+                                        )}
+                                    </Tooltip>
+                                    {screenshotMode && (
+                                        <div className="stalker-ss-mode-wrap">
+                                            <button
+                                                type="button"
+                                                className="stalker-ss-mode-btn"
+                                                onClick={() => setShowSsMenu(v => !v)}
+                                                aria-expanded={showSsMenu}
+                                            >
+                                                {REDACT_MODES.find(m => m.id === redactMode)?.label ?? "Redact"}
+                                                <span className="stalker-ss-mode-caret">▾</span>
+                                            </button>
+                                            {showSsMenu && (
+                                                <div className="stalker-ss-mode-menu" role="menu">
+                                                    {REDACT_MODES.map(m => (
+                                                        <button
+                                                            key={m.id}
+                                                            type="button"
+                                                            role="menuitemradio"
+                                                            aria-checked={redactMode === m.id}
+                                                            className={`stalker-ss-mode-item${redactMode === m.id ? " stalker-ss-mode-item--active" : ""}`}
+                                                            onClick={() => {
+                                                                setRedactModePersist(m.id);
+                                                                setShowSsMenu(false);
+                                                            }}
+                                                        >
+                                                            <span className="stalker-ss-mode-item__label">{m.label}</span>
+                                                            <span className="stalker-ss-mode-item__hint">{m.hint}</span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </div>
-                            )}
-                        </div>
-                        {filterUserId && (
-                            <Tooltip text="User Settings">
-                                {tooltipProps => (
-                                    <button
-                                        {...tooltipProps}
-                                        className="stalker-icon-btn"
-                                        onClick={() => openUserStalkerSettings(filterUserId, UserStore, {
-                                            screenshotMode,
-                                            redactMode,
-                                        })}
-                                    >
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                                            <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
-                                        </svg>
-                                    </button>
+                                {filterUserId && (
+                                    <div data-at-tab="settings" className="at-tabs__item">
+                                        <Tooltip text="User Settings">
+                                            {tooltipProps => (
+                                                <button
+                                                    {...tooltipProps}
+                                                    type="button"
+                                                    className="stalker-icon-btn"
+                                                    onClick={() => openUserStalkerSettings(filterUserId, UserStore, {
+                                                        screenshotMode,
+                                                        redactMode,
+                                                    })}
+                                                    aria-label="User settings"
+                                                >
+                                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                                        <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
+                                                    </svg>
+                                                </button>
+                                            )}
+                                        </Tooltip>
+                                    </div>
                                 )}
-                            </Tooltip>
-                        )}
+                            </AnimatedTabs>
+                        </div>
                         <ModalCloseButton onClick={modalProps.onClose} />
                     </div>
                 </header>

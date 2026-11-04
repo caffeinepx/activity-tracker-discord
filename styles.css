@@ -3161,27 +3161,34 @@
 }
 
 .stalker-profile-card__custom-status-bubble {
-    position: absolute;
-    bottom: -12px;
-    left: 100px;
+    position: relative;
+    left: auto;
+    bottom: auto;
+    margin: -18px 0 8px 96px;
     background-color: #111214;
     color: #ffffff;
     padding: 6px 12px;
     border-radius: 8px;
-    max-width: 200px;
+    max-width: calc(100% - 112px);
+    width: fit-content;
     font-size: 14px;
     z-index: 6;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: inline-flex;
-    align-items: center;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    height: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
     gap: 6px;
+    line-height: 1.35;
 }
 
 .stalker-profile-card__custom-status-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
+    word-break: break-word;
     min-width: 0;
 }
 
@@ -3332,6 +3339,9 @@
     color: var(--text-normal);
     line-height: 1.5;
     word-break: break-word;
+    overflow: visible;
+    max-height: none;
+    text-overflow: unset;
 }
 
 /* Discord markup wrapper inside About Me */
@@ -3494,9 +3504,10 @@
 
 .stalker-profile-card__mutual-chip {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
-    max-width: 140px;
+    max-width: 100%;
+    height: auto;
     padding: 3px 8px 3px 3px;
     border-radius: 999px;
     background: var(--background-tertiary, #1e1f22);
@@ -3523,11 +3534,13 @@
 }
 
 .stalker-profile-card__mutual-chip-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
+    word-break: break-word;
     font-size: 12px;
     font-weight: 600;
+    line-height: 1.3;
 }
 
 .stalker-profile-card__mutual-more,
@@ -4223,7 +4236,7 @@
 .stalker-profile-comparison {
     position: relative;
     isolation: isolate;
-    overflow: hidden;
+    overflow: visible;
 }
 
 
@@ -4440,4 +4453,223 @@
     .stalker-log-entry:hover {
         transform: none;
     }
+}
+
+/* ── Animated Tabs (header actions) ─────────────────────────────── */
+
+.stalker-head-tabs-host {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.at-tabs {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.at-tabs__pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    border-radius: 8px;
+    background: var(--background-modifier-hover, rgba(255, 255, 255, 0.08));
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.at-tabs__item {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+}
+
+.stalker-head-tabs .stalker-icon-btn:hover {
+    background: transparent;
+}
+
+.stalker-head-tabs .stalker-insights-toggle--on,
+.stalker-head-tabs .stalker-ss-toggle--on {
+    background: rgba(88, 101, 242, 0.85) !important;
+}
+
+.stalker-head-tabs .stalker-insights-toggle--on {
+    background: rgba(88, 101, 242, 0.22) !important;
+}
+
+/* ── Cursor with image / plus (spring follow) ───────────────────── */
+
+.at-cursor-anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.at-cursor-follow {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 1000002;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    will-change: transform;
+}
+
+.at-cursor-follow__img {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    object-fit: cover;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+    display: block;
+}
+
+.at-cursor-follow--plus .at-cursor-follow__img {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+}
+
+.at-cursor-follow__label {
+    background: #111214;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 7px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Morphing dialog ────────────────────────────────────────────── */
+
+.at-morph-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1000000;
+}
+
+.at-morph-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.at-morph-shell {
+    position: fixed;
+    z-index: 1;
+    box-sizing: border-box;
+    overflow: hidden;
+    scrollbar-width: none;
+    border-radius: 16px;
+    background: var(--background-floating, #111214);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    color: var(--text-normal, #dbdee1);
+}
+
+.at-morph-shell::-webkit-scrollbar,
+.at-morph-dialog__body::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+}
+
+.at-morph-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.at-morph-dialog__body {
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(980px, calc(100vw - 48px));
+    min-width: 0;
+    overflow: visible;
+    scrollbar-width: none;
+}
+
+.at-morph-dialog {
+    box-sizing: border-box;
+}
+
+.at-morph-trigger {
+    cursor: pointer;
+}
+
+.at-morph-dialog--activity .stalker-activity-tooltip-body {
+    max-width: min(560px, calc(100vw - 80px));
+    width: max-content;
+    background: transparent;
+    border: none;
+    padding: 18px 36px 16px 16px;
+}
+
+.at-morph-dialog--activity .stalker-activity-details,
+.at-morph-dialog--activity .stalker-activity-state,
+.at-morph-dialog--activity .stalker-activity-party,
+.at-morph-dialog--activity .stalker-activity-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    max-width: 420px;
+    word-break: break-word;
+}
+
+.at-morph-dialog--profile .stalker-profile-comparison {
+    width: max-content;
+    max-width: min(960px, calc(100vw - 64px));
+    padding: 28px 16px 16px;
+    background: transparent;
+    border: none;
+    flex-wrap: wrap;
+}
+
+.at-morph-dialog--profile .stalker-profile-card {
+    width: auto;
+    min-width: 340px;
+    max-width: min(520px, calc(100vw - 80px));
+    height: auto;
+}
+
+.at-morph-dialog--profile .stalker-profile-card__bio,
+.at-morph-dialog--profile .stalker-profile-card__bio-md {
+    overflow: visible !important;
+    max-height: none !important;
+    -webkit-line-clamp: unset !important;
+    text-overflow: unset !important;
+    white-space: pre-wrap;
+}
+
+.at-morph-dialog--profile .stalker-profile-card__custom-status-bubble,
+.at-morph-dialog--profile .stalker-profile-card__custom-status-text,
+.at-morph-dialog--profile .stalker-profile-card__mutual-chip,
+.at-morph-dialog--profile .stalker-profile-card__mutual-chip-name {
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
 }

@@ -1,7 +1,13 @@
 
 import { findByPropsLazy } from "@webpack";
-import { ApplicationStore, Tooltip, useEffect, useState } from "@webpack/common";
+import { ApplicationStore, useEffect, useState } from "@webpack/common";
 
+import {
+    MorphingDialog,
+    MorphingDialogContainer,
+    MorphingDialogContent,
+    MorphingDialogTrigger,
+} from "../lib/motion-primitives";
 import { PresenceLogEntry } from "../types";
 import { formatTimestamp, getDurationLabel } from "../utils";
 
@@ -302,20 +308,18 @@ function ActivityBadge({
     ].filter(Boolean).join(" ");
 
     return (
-        <Tooltip
-            key={badgeKey}
-            text={<ActivityTooltipBody activity={activity} stopTime={stopTime} startTime={startTime} />}
-            spacing={12}
-            tooltipClassName="stalker-activity-tooltip"
-        >
-            {(tooltipProps: any) => (
-                <span {...tooltipProps} className={classNames}>
-                    <ActivityIcon activity={activity} size={15} />
-                    <span className="stalker-activity-badge-label">{label}</span>
-                    {durationText && <span className="stalker-badge-duration">{durationText}</span>}
-                </span>
-            )}
-        </Tooltip>
+        <MorphingDialog key={badgeKey}>
+            <MorphingDialogTrigger className={classNames}>
+                <ActivityIcon activity={activity} size={15} />
+                <span className="stalker-activity-badge-label">{label}</span>
+                {durationText && <span className="stalker-badge-duration">{durationText}</span>}
+            </MorphingDialogTrigger>
+            <MorphingDialogContainer>
+                <MorphingDialogContent className="at-morph-dialog--activity">
+                    <ActivityTooltipBody activity={activity} stopTime={stopTime} startTime={startTime} />
+                </MorphingDialogContent>
+            </MorphingDialogContainer>
+        </MorphingDialog>
     );
 }
 

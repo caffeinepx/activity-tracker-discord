@@ -20,6 +20,20 @@ export type { CarouselPanelProps } from "./carousel-panel";
 export { CursorSpring } from "./cursor-spring";
 export type { CursorSpringProps } from "./cursor-spring";
 
+export { CursorFollow, CURSOR_TILE_SRC } from "./cursor-follow";
+export type { CursorFollowProps } from "./cursor-follow";
+
+export { AnimatedTabs } from "./animated-tabs";
+export type { AnimatedTabsProps } from "./animated-tabs";
+
+export {
+    MorphingDialog,
+    MorphingDialogTrigger,
+    MorphingDialogContainer,
+    MorphingDialogContent,
+    useMorphingDialog,
+} from "./morphing-dialog";
+
 export { GlowEffect } from "./glow-effect";
 export type { GlowEffectProps } from "./glow-effect";
 
