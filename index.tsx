@@ -153,6 +153,10 @@ function isOnlineStatus(status: string | null | undefined): boolean {
     return !!status && !["offline", "invisible"].includes(status.toLowerCase());
 }
 
+/** Per-user throttle for USER_UPDATE-triggered profile fetches (bio backfill). */
+const profileFetchTimestamps = new Map<string, number>();
+const PROFILE_FETCH_THROTTLE_MS = 10 * 60_000;
+
 /** One comparable string for a type-4 (custom status) activity: text + emoji. */
 function customStatusFingerprintOf(activity: any): string {
     if (!activity) return "";
@@ -464,8 +468,7 @@ export default definePlugin({
                 if (!user || !user.id) return;
 
                 const { id } = user;
-                const whitelisted = getWhitelistedIds();
-                if (!whitelisted.includes(id)) return;
+                if (!getWhitelistedIdSet().has(id)) return;
 
                 const cur = UserStore.getUser(id);
                 if (!cur) return;
@@ -588,8 +591,7 @@ export default definePlugin({
                 if (!user || !user.id) return;
 
                 const { id } = user;
-                const whitelisted = getWhitelistedIds();
-                if (!whitelisted.includes(id)) return;
+                if (!getWhitelistedIdSet().has(id)) return;
 
                 const prev = lastKnownUsers.get(id);
                 if (!prev) return;
@@ -601,7 +603,13 @@ export default definePlugin({
                 const currentActivities = PresenceStore.getActivities(id) || [];
                 const capturedSnapshot = captureProfileSnapshot(cur, UserProfileStore, currentActivities);
                 if (capturedSnapshot.bio === undefined) {
-                    fetchUserProfile(id);
+                    // Throttled: USER_UPDATE can fire often and an unpopulated
+                    // UserProfileStore would otherwise mean a request per event
+                    const lastFetch = profileFetchTimestamps.get(id) ?? 0;
+                    if (Date.now() - lastFetch > PROFILE_FETCH_THROTTLE_MS) {
+                        profileFetchTimestamps.set(id, Date.now());
+                        Promise.resolve(fetchUserProfile(id)).catch(e => logger.debug("Throttled profile fetch failed", id, e));
+                    }
                 }
                 if (!isOnline && prev.customStatus !== undefined) {
                     capturedSnapshot.customStatus = prev.customStatus;
@@ -657,13 +665,12 @@ export default definePlugin({
             try {
                 const userId = evt?.user?.id ?? evt?.userId ?? evt?.actor?.id;
                 if (!userId) return;
-                const channelId = evt?.channelId ?? evt?.channel?.id ?? null;
+                // Whitelist first — this fires for every typing user everywhere
+                if (!getWhitelistedIdSet().has(userId)) return;
 
+                const channelId = evt?.channelId ?? evt?.channel?.id ?? null;
                 const user = UserStore.getUser(userId);
                 if (!user) return;
-
-                const whitelisted = getWhitelistedIds();
-                if (!whitelisted.includes(userId)) return;
 
                 const now = Date.now();
                 const cooldownExpiry = typingCooldowns.get(userId);
@@ -717,16 +724,17 @@ export default definePlugin({
                 if (!authorId) return;
 
                 const channelId = payload?.channel_id ?? payload?.channelId ?? msg?.channel_id ?? msg?.channelId ?? msg?.channel?.id ?? null;
-                const messageId = payload?.id ?? msg?.id ?? null;
-                const channel = channelId ? ChannelStore.getChannel(channelId) : null;
-                const channelName = channel?.name;
 
-                if (authorId === UserStore.getCurrentUser().id && channelId) {
+                if (channelId && authorId === UserStore.getCurrentUser()?.id) {
                     recentCurrentUserMessages.set(channelId, Date.now());
                 }
 
-                const whitelisted = getWhitelistedIds();
-                if (!whitelisted.includes(authorId)) return;
+                // Whitelist before any further store lookups — this fires for every message
+                if (!getWhitelistedIdSet().has(authorId)) return;
+
+                const messageId = payload?.id ?? msg?.id ?? null;
+                const channel = channelId ? ChannelStore.getChannel(channelId) : null;
+                const channelName = channel?.name;
 
                 if (channelId) {
                     recentCurrentUserMessages.set(`${channelId}-${authorId}`, Date.now());
