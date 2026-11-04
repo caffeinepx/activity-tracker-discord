@@ -685,7 +685,8 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
     const isToday = dayOffset === 0;
 
     useEffect(() => {
-        const updateLogs = (newLogs: PresenceLogEntry[]) => setLogs([...newLogs]);
+        // Listener always receives a fresh array reference — no defensive copy needed
+        const updateLogs = (newLogs: PresenceLogEntry[]) => setLogs(newLogs);
         presenceLogListeners.add(updateLogs);
         // Always re-load from disk when the panel opens (native may not have been ready at plugin start)
         setLoading(true);

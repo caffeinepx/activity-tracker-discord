@@ -6,7 +6,7 @@ import { showNotification } from "@api/Notifications";
 import { PluginNative } from "@utils/types";
 import { GuildStore, RestAPI, UserStore } from "@webpack/common";
 
-import { getRetentionCutoffMs, getWhitelistedIds } from "./settings";
+import { getRetentionCutoffMs, getWhitelistedIds, isDebugEnabled } from "./settings";
 import { MutualFriendRef, MutualGuildRef, PresenceLogEntry, ProfileChanges, ProfileEffectData, ProfileSnapshot, UserStalkerConfig } from "./types";
 import {
     buildPresenceNotifyCopy,
@@ -347,10 +347,30 @@ const DEFAULT_USER_CONFIG: Omit<UserStalkerConfig, "userId"> = {
 };
 export const presenceLogListeners = new Set<(logs: PresenceLogEntry[]) => void>();
 export let presenceLogs: PresenceLogEntry[] = [];
+/** Per-user view of presenceLogs (newest first). Kept in sync incrementally — cheap to read in render paths. */
+export const presenceLogsByUser = new Map<string, PresenceLogEntry[]>();
 
+function rebuildPresenceLogsByUser() {
+    presenceLogsByUser.clear();
+    for (const log of presenceLogs) {
+        let arr = presenceLogsByUser.get(log.userId);
+        if (!arr) {
+            arr = [];
+            presenceLogsByUser.set(log.userId, arr);
+        }
+        arr.push(log);
+    }
+}
+
+function notifyPresenceLogListeners() {
+    for (const listener of presenceLogListeners) listener(presenceLogs);
+}
+
+/** Replace the full log list (initial load, import, delete). Rebuilds the per-user index. */
 export function setPresenceLogs(next: PresenceLogEntry[]) {
     presenceLogs = next;
-    for (const listener of presenceLogListeners) listener(presenceLogs);
+    rebuildPresenceLogsByUser();
+    notifyPresenceLogListeners();
 }
 
 export function filterLogsByRetention(logs: PresenceLogEntry[], cutoffMs?: number) {
@@ -361,25 +381,37 @@ export function filterLogsByRetention(logs: PresenceLogEntry[], cutoffMs?: numbe
 
 export function addPresenceLog(entry: PresenceLogEntry & { activitySummary?: string; clientStatusSummary?: string; offlineDuration?: number; onlineDuration?: number; }) {
     const cutoffMs = getRetentionCutoffMs();
-    const updatedLogs = [entry, ...filterLogsByRetention(presenceLogs, cutoffMs)];
-    setPresenceLogs(updatedLogs);
 
-    const line = `${formatTimestamp(entry.timestamp)} | ${entry.username} (${entry.userId}) | ${entry.previousStatus ?? "unknown"} -> ${entry.currentStatus}`;
-    const parts = [line];
-    if (entry.offlineDuration) parts.push(`Offline: ${getDurationLabel(entry.offlineDuration)}`);
-    if (entry.onlineDuration) parts.push(`Online: ${getDurationLabel(entry.onlineDuration)}`);
-    if (entry.activitySummary) parts.push(`Activity: ${entry.activitySummary}`);
-    if (entry.clientStatusSummary) parts.push(`Clients: ${entry.clientStatusSummary}`);
-    if (entry.potentiallyInvisible) parts.push("⚠️ POTENTIALLY INVISIBLE (mobile online → offline, skipped idle)");
-
-    if (entry.platformChanges?.length) {
-        parts.push(
-            `Platforms: ${entry.platformChanges
-                .map(c => `${getPlatformLabel(c.device)} ${c.previousStatus}→${c.currentStatus}`)
-                .join(", ")}`
-        );
+    // Logs are newest-first, so the retention check is O(1): only re-filter
+    // when the oldest entry actually fell out of the window.
+    const oldest = presenceLogs[presenceLogs.length - 1];
+    if (cutoffMs && oldest && oldest.timestamp < cutoffMs) {
+        setPresenceLogs([entry, ...filterLogsByRetention(presenceLogs, cutoffMs)]);
+    } else {
+        presenceLogs = [entry, ...presenceLogs];
+        const userLogs = presenceLogsByUser.get(entry.userId);
+        presenceLogsByUser.set(entry.userId, userLogs ? [entry, ...userLogs] : [entry]);
+        notifyPresenceLogListeners();
     }
-    logger.info(parts.join(" | "));
+
+    if (isDebugEnabled()) {
+        const line = `${formatTimestamp(entry.timestamp)} | ${entry.username} (${entry.userId}) | ${entry.previousStatus ?? "unknown"} -> ${entry.currentStatus}`;
+        const parts = [line];
+        if (entry.offlineDuration) parts.push(`Offline: ${getDurationLabel(entry.offlineDuration)}`);
+        if (entry.onlineDuration) parts.push(`Online: ${getDurationLabel(entry.onlineDuration)}`);
+        if (entry.activitySummary) parts.push(`Activity: ${entry.activitySummary}`);
+        if (entry.clientStatusSummary) parts.push(`Clients: ${entry.clientStatusSummary}`);
+        if (entry.potentiallyInvisible) parts.push("⚠️ POTENTIALLY INVISIBLE (mobile online → offline, skipped idle)");
+
+        if (entry.platformChanges?.length) {
+            parts.push(
+                `Platforms: ${entry.platformChanges
+                    .map(c => `${getPlatformLabel(c.device)} ${c.previousStatus}→${c.currentStatus}`)
+                    .join(", ")}`
+            );
+        }
+        logger.info(parts.join(" | "));
+    }
     appendUserLog(entry.userId, entry, cutoffMs).catch(e => logger.error("Failed to save log entry", e));
 
     // Notify on overall status change OR per-platform flips (even when overall stays Online)
@@ -1279,8 +1311,7 @@ export async function loadPresenceLogs() {
         }
         allLogs.sort((a, b) => b.timestamp - a.timestamp);
 
-        presenceLogs = allLogs;
-        setPresenceLogs(presenceLogs);
+        setPresenceLogs(allLogs);
         logger.info(`Loaded ${allLogs.length} presence logs total`);
 
         const overrides = await DataStore.get(notificationOverridesKey()) as string[] | undefined;
