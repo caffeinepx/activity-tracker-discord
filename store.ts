@@ -285,7 +285,25 @@ export function updateDeviceTimings(userId: string, currentStatus: string | null
         activeDeviceTimings.delete(userId);
     }
 
-    const result = JSON.parse(JSON.stringify(segments));
+    // Slim copy for the log entry — only the segments the UI actually reads:
+    // each device's latest segment (device badges) plus anything starting or
+    // ending at this event (timeline fallback, duration chips, platform filter).
+    // Previously every entry embedded the WHOLE session history, so entries
+    // (and the jsonl files) grew quadratically during long online sessions.
+    // Old entries with full arrays still render fine — readers only look at
+    // the latest segment per device and segments touching the entry timestamp.
+    const latestByDevice = new Map<string, (typeof segments)[number]>();
+    for (const segment of segments) {
+        const prev = latestByDevice.get(segment.device);
+        if (!prev || (segment.start ?? 0) >= (prev.start ?? 0)) {
+            latestByDevice.set(segment.device, segment);
+        }
+    }
+    const keep = new Set(latestByDevice.values());
+    for (const segment of segments) {
+        if (segment.start === timestamp || segment.end === timestamp) keep.add(segment);
+    }
+    const result = segments.filter(s => keep.has(s)).map(s => ({ ...s }));
 
     if (isUserOffline) {
         activeDeviceTimings.delete(userId);
