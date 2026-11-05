@@ -801,6 +801,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                 .finally(() => setLoading(false));
         } else {
             setLogs(presenceLogs);
+            setLoading(false);
         }
         return () => { presenceLogListeners.delete(updateLogs); };
     }, []);
