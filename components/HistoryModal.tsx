@@ -1,5 +1,6 @@
 import { classNameFactory } from "@api/Styles";
 import { Button } from "@components/Button";
+import { LazyComponent } from "@utils/lazyReact";
 import { ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
 import { GuildStore, NavigationRouter, PresenceStore, React, Tooltip, useEffect, useMemo, UserStore, useState, useStateFromStores } from "@webpack/common";
 
@@ -503,20 +504,7 @@ function LivePlatformStrip({ userId }: { userId: string }) {
     );
 }
 
-/**
- * One log card. Memoized: with stable props (entries, anim config, handlers)
- * an incoming event or filter toggle re-renders only the rows that changed,
- * not every card in the day.
- */
-const LogRow = React.memo(function LogRow({
-    entry,
-    section,
-    anim,
-    screenshotMode,
-    redactMode,
-    userLogs,
-    requestClose,
-}: {
+type LogRowProps = {
     entry: PresenceLogEntry;
     section: SectionId;
     anim: EffectiveAnimConfig;
@@ -525,7 +513,28 @@ const LogRow = React.memo(function LogRow({
     /** Activity section only: that user's full log list for stop-time lookup */
     userLogs?: PresenceLogEntry[];
     requestClose: () => void;
-}) {
+};
+
+/**
+ * One log card. Memoized: with stable props (entries, anim config, handlers)
+ * an incoming event or filter toggle re-renders only the rows that changed,
+ * not every card in the day.
+ *
+ * MUST be wrapped in LazyComponent: React from @webpack/common is a lazy
+ * proxy, and calling React.memo while this module first evaluates (before
+ * webpack is ready) throws and aborts the whole plugin bundle — Equicord
+ * settings and the header bar never register. Same trap as the
+ * proxyLazyWebpack note in morphing-dialog.tsx.
+ */
+const LogRow = LazyComponent<LogRowProps>(() => React.memo(function LogRow({
+    entry,
+    section,
+    anim,
+    screenshotMode,
+    redactMode,
+    userLogs,
+    requestClose,
+}: LogRowProps) {
     const statusKey = ((entry.currentStatus ?? entry.previousStatus ?? "online") as string).toLowerCase();
     const hoverStatus =
         section === "presence"
@@ -703,7 +712,7 @@ const LogRow = React.memo(function LogRow({
             </div>
         </div>
     );
-});
+}));
 
 /** How many rows render initially per day; "Show more" appends another chunk. */
 const ROW_CHUNK = 100;
