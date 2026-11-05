@@ -126,7 +126,7 @@ const OpenHistoryToolbarButton = ErrorBoundary.wrap(() => {
     const user = isUserScoped ? UserStore.getUser(trackedUserId!) : null;
     const displayName = displayNameOf(user, "user");
     const tooltip = isUserScoped
-        ? `Presence History — ${displayName}`
+        ? `Presence History (${displayName})`
         : "Activity History";
 
     return (
@@ -344,7 +344,7 @@ const Section = findComponentByCodeLazy("headingVariant:", ".section", ".header"
 
 export default definePlugin({
     name: "Activity Tracker",
-    description: "Advanced user presence and activity monitoring plugin that logs presence changes, profile updates, and status updates. Track when users change their status, monitor profile edits, view historical activity trends, and receive customizable notifications for selected users.",
+    description: "Logs presence, activity, profile, and message changes for selected users, with per-day history, timelines, and configurable notifications.",
     authors: [{ id: 1217564834825109604n, name: "Scarlett 🎀" }],
     dependencies: ["HeaderBarAPI"],
     settings,

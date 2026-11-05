@@ -450,28 +450,28 @@ export function UserStalkerSettingsModal({
                                             <FormSwitchCompat
                                                 value={config.animLists !== false}
                                                 onChange={v => updateConfig("animLists", v)}
-                                                note="Log list entrance + section/day panel fade"
+                                                note="Animate list entrances and panel transitions"
                                             >
                                                 Lists & panel swap
                                             </FormSwitchCompat>
                                             <FormSwitchCompat
                                                 value={config.animFilters !== false}
                                                 onChange={v => updateConfig("animFilters", v)}
-                                                note="Sliding pill on platform filters / insights tabs"
+                                                note="Animate the platform filter and tab highlights"
                                             >
                                                 Filter segmented control
                                             </FormSwitchCompat>
                                             <FormSwitchCompat
                                                 value={config.animStatusFx !== false}
                                                 onChange={v => updateConfig("animStatusFx", v)}
-                                                note="Ongoing chip trail/shimmer + potentially-invisible glow"
+                                                note="Status effects on ongoing chips and flagged entries"
                                             >
                                                 Status effects
                                             </FormSwitchCompat>
                                             <FormSwitchCompat
                                                 value={config.animProfileSpotlight !== false}
                                                 onChange={v => updateConfig("animProfileSpotlight", v)}
-                                                note="Spotlight border on profile before/after preview"
+                                                note="Spotlight effect on profile change previews"
                                             >
                                                 Profile spotlight
                                             </FormSwitchCompat>

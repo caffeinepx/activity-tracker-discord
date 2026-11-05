@@ -720,7 +720,7 @@ export function buildPresenceNotifyCopy(opts: {
     } = opts;
 
     if (potentiallyInvisible) {
-        let body = "⚠️ Potentially invisible — Online → Offline on mobile without Idle (Discord mobile normally idles first)";
+        let body = "⚠️ Potentially invisible: mobile went straight from online to offline without idling";
         if (onlineDuration) body += ` · was online ${getDurationLabel(onlineDuration)}`;
         return { title: `${username} may be invisible`, body };
     }

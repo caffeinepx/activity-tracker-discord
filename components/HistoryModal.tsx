@@ -45,9 +45,9 @@ const cl = classNameFactory("stalker-modal-");
 type SectionId = "presence" | "profile" | "messages" | "rich";
 
 const REDACT_MODES: { id: ScreenshotRedactMode; label: string; hint: string }[] = [
-    { id: "redact", label: "Redact", hint: "Default Discord avatar + @user" },
-    { id: "blur", label: "Blur", hint: "Soft pill blur on face & name" },
-    { id: "blackout", label: "Blackout", hint: "Solid black pills" },
+    { id: "redact", label: "Redact", hint: "Placeholder avatar and generic name" },
+    { id: "blur", label: "Blur", hint: "Blur avatars and names" },
+    { id: "blackout", label: "Blackout", hint: "Black out avatars and names" },
 ];
 
 const SECTIONS: { id: SectionId; label: string; icon: () => React.ReactNode; description: string }[] = [
@@ -576,7 +576,7 @@ const LogRow = LazyComponent<LogRowProps>(() => React.memo(function LogRow({
                 </div>
                 <div className="stalker-log-entry__header-right">
                     {entry.potentiallyInvisible && (
-                        <Tooltip text="Went Online → Offline on mobile without Idle. Discord mobile normally idles first when AFK — this often means they set Invisible.">
+                        <Tooltip text="Went offline on mobile without idling first. Discord mobile normally idles before going offline, so this can mean the user switched to invisible.">
                             {tooltipProps => (
                                 <span {...tooltipProps} className="stalker-invisible-badge">
                                     <WarningIcon />
@@ -599,7 +599,7 @@ const LogRow = LazyComponent<LogRowProps>(() => React.memo(function LogRow({
                     <div>
                         <span className="stalker-invisible-banner__text">Potentially invisible</span>
                         <span className="stalker-invisible-banner__hint">
-                            Mobile jumped Online → Offline without Idle. Custom Idle/DND are ignored for this check.
+                            Went offline on mobile without idling first. Manually set idle or do-not-disturb is not flagged.
                         </span>
                     </div>
                 </div>
@@ -876,7 +876,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
     const openLogs = async () => {
         const native = getNativeHelper();
         if (!native) {
-            logger.warn("Native log helpers unavailable — Open Logs needs the desktop plugin native module");
+            logger.warn("Native log helpers unavailable; Open Logs requires the desktop build");
             return;
         }
         try {
@@ -933,14 +933,9 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                 );
                 // Visible feedback without Toasts dependency
                 alert(
-                    `Imported history successfully.
-` +
-                    `${result.entryCount} entries · ${result.userCount} user(s)
-` +
-                    `Users: ${result.userIds.join(", ")}
-
-` +
-                    `Merged with existing logs (nothing deleted). Safe across extension updates.`
+                    `Import complete: ${result.entryCount} entries for ${result.userCount} user(s).\n`
+                    + `Users: ${result.userIds.join(", ")}\n\n`
+                    + "Entries were merged with existing logs. Nothing was deleted."
                 );
             } catch (e: any) {
                 logger.error("Failed to import logs", e);
@@ -1001,7 +996,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
     const activeSection = SECTIONS.find(s => s.id === selectedSection)!;
 
     const emptyHint = totalLoadedForScope > 0
-        ? "Nothing for this day — use ← Previous day to browse older logs."
+        ? "No entries for this day. Use the arrows above to browse other days."
         : "Activity will appear here as it is recorded.";
 
     const listAnimKey = `${selectedSection}-${dayOffset}-${platformFilter}-${mainView}`;
@@ -1116,7 +1111,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                                     </Tooltip>
                                 </div>
                                 <div data-at-tab="screenshot" className="at-tabs__item stalker-ss-controls">
-                                    <Tooltip text={screenshotMode ? "Screenshot mode on — identities hidden" : "Screenshot mode — hide PFPs & names"}>
+                                    <Tooltip text={screenshotMode ? "Screenshot mode is on" : "Screenshot mode: hide avatars and names"}>
                                         {tooltipProps => (
                                             <button
                                                 {...tooltipProps}
@@ -1313,7 +1308,7 @@ export function PresenceHistoryPanel({ modalProps, initialUserId }: { modalProps
                                 </Text>
                                 <Text variant="text-sm/normal" className="stalker-main-toolbar__desc">
                                     {mainView === "insights"
-                                        ? "Day overview — when they were Online / Idle / DND per platform"
+                                        ? "Per-platform status overview for the selected day"
                                         : activeSection.description}
                                 </Text>
                             </div>
