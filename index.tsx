@@ -1,7 +1,3 @@
-
-
-
-
 import "./styles.css";
 import "./styles-ui-modes.css";
 
@@ -15,9 +11,8 @@ import { findComponentByCodeLazy } from "@webpack";
 import { ChannelStore, GuildStore, Menu, PresenceStore, SelectedChannelStore, useEffect, UserProfileStore, UserStore, useState, useStateFromStores } from "@webpack/common";
 
 import { CtxHistoryIcon, EyeIcon, EyeOffIcon, EyeUserIcon, HistoryIcon, openPresenceHistoryModal, PlatformPresenceRow, StalkerIcon } from "./components";
-import { getWhitelistedIds, settings } from "./settings";
+import { getWhitelistedIds, getWhitelistedIdSet, settings } from "./settings";
 import {
-    activityLogCooldowns,
     addPresenceLog,
     archiveProfileAssets,
     captureCustomStatusEmoji,
@@ -29,6 +24,8 @@ import {
     queueProfileChangeLog,
     getUserConfig,
     lastKnownActivities,
+    lastKnownActivitySnapshots,
+    lastKnownCustomStatusFingerprints,
     lastKnownStatuses,
     lastKnownUsers,
     lastOfflineTimestamps,
@@ -38,14 +35,13 @@ import {
     loadProfileSnapshots,
     loadUserConfigs,
     mergeProfileSnapshots,
-    offlineDurations,
-    onlineDurations,
-    pendingOnlineLogs,
     persistLastOfflineTimestamp,
     persistProfileSnapshot,
     presenceLogs,
     pendingActivityLogs,
     recentCurrentUserMessages,
+    removeProfileSnapshot,
+    resetTrackerRuntimeState,
     typingCooldowns,
     activeDeviceTimings,
     lastKnownClientStatuses,
@@ -57,12 +53,16 @@ import type { PlatformDuration, PlatformStatusChange } from "./types";
 import {
     addToWhitelist,
     activitiesSnapshotsEqual,
+    cdnAvatarUrl,
     diffClientStatuses,
+    displayNameOf,
     extractProfileCosmetics,
     formatActivitySummary,
     getActivitySnapshots,
+    getClientStatusSnapshot,
     getDurationLabel,
     isInWhitelist,
+    isOnlineStatus,
     isPotentiallyInvisibleTransition,
     logger,
     removeFromWhitelist,
@@ -124,13 +124,9 @@ const OpenHistoryToolbarButton = ErrorBoundary.wrap(() => {
 
     const isUserScoped = !!trackedUserId;
     const user = isUserScoped ? UserStore.getUser(trackedUserId!) : null;
-    const displayName =
-        (user as any)?.globalName
-        || (user as any)?.global_name
-        || user?.username
-        || "user";
+    const displayName = displayNameOf(user, "user");
     const tooltip = isUserScoped
-        ? `Presence History — ${displayName}`
+        ? `Presence History (${displayName})`
         : "Activity History";
 
     return (
@@ -143,10 +139,145 @@ const OpenHistoryToolbarButton = ErrorBoundary.wrap(() => {
     );
 }, { noop: true });
 
-function getClientStatusSnapshot(userId: string) {
-    const stateStatuses = (PresenceStore as any)?.getState?.()?.clientStatuses?.[userId];
-    const direct = (PresenceStore as any)?.getClientStatuses?.(userId);
-    return { ...(stateStatuses ?? {}), ...(direct ?? {}) };
+/** Per-user throttle for USER_UPDATE-triggered profile fetches (bio backfill). */
+const profileFetchTimestamps = new Map<string, number>();
+const PROFILE_FETCH_THROTTLE_MS = 10 * 60_000;
+
+/**
+ * onLog callback for queueProfileChangeLog: notifies about profile changes,
+ * honoring the per-field notify toggles. Shared by both profile flux handlers
+ * (the 22-line filter block used to be duplicated verbatim).
+ */
+function makeProfileChangeNotifier(user: any, userId: string, userConfig: ReturnType<typeof getUserConfig>, changes: string[]) {
+    return (entry: import("./types").PresenceLogEntry) => {
+        if (!userConfig.notifyProfileChanges) return;
+        const fields = entry.profileChanges?.changedFields ?? changes;
+        const filteredChanges = fields.filter(change => {
+            if (change === "username") return userConfig.notifyUsername !== false;
+            if (change === "avatar") return userConfig.notifyAvatar !== false;
+            if (change === "banner") return userConfig.notifyBanner !== false;
+            if (change === "bio") return userConfig.notifyBio !== false;
+            if (change === "pronouns") return userConfig.notifyPronouns !== false;
+            if (change === "display_name") return userConfig.notifyGlobalName !== false;
+            return true;
+        });
+        if (!filteredChanges.length) return;
+        try {
+            showNotification({
+                title: `${user.username} updated profile`,
+                body: filteredChanges.map(c => getProfileChangeLabel(c)).join(", "),
+                icon: user.avatar ? cdnAvatarUrl(userId, user.avatar) : undefined
+            });
+        } catch { /* ignore */ }
+    };
+}
+
+/** One comparable string for a type-4 (custom status) activity: text + emoji. */
+function customStatusFingerprintOf(activity: any): string {
+    if (!activity) return "";
+    return `${activity.state ?? ""}|${customStatusEmojiFingerprint(captureCustomStatusEmoji(activity))}`;
+}
+
+/** Key-order-insensitive equality for client-status maps (desktop/mobile/web/...). */
+function clientStatusesEqual(a: Record<string, string>, b: Record<string, string>): boolean {
+    const aKeys = Object.keys(a);
+    if (aKeys.length !== Object.keys(b).length) return false;
+    for (const key of aKeys) {
+        if (a[key] !== b[key]) return false;
+    }
+    return true;
+}
+
+/** Seed all last-known state for one user without logging a transition. */
+function primePresenceState(userId: string) {
+    const currentStatus = PresenceStore.getStatus(userId) ?? null;
+    const currentActivities = PresenceStore.getActivities(userId) || [];
+    const clientSnap = getClientStatusSnapshot(userId);
+    lastKnownStatuses.set(userId, currentStatus);
+    lastKnownActivities.set(userId, currentActivities);
+    lastKnownActivitySnapshots.set(userId, getActivitySnapshots(currentActivities));
+    lastKnownCustomStatusFingerprints.set(userId, customStatusFingerprintOf(currentActivities.find(a => a?.type === 4)));
+    lastKnownClientStatuses.set(userId, clientSnap);
+
+    if (isOnlineStatus(currentStatus)) {
+        lastOnlineTimestamps.set(userId, Date.now());
+    } else if (!lastOfflineTimestamps.has(userId)) {
+        persistLastOfflineTimestamp(userId, Date.now());
+    }
+
+    // Seed invisible heuristic: pure online on mobile
+    if ((currentStatus ?? "").toLowerCase() === "online" && (clientSnap.mobile ?? "").toLowerCase() === "online") {
+        mobileOnlineCandidates.set(userId, true);
+    } else {
+        mobileOnlineCandidates.delete(userId);
+    }
+}
+
+/**
+ * Custom status changed → capture a fresh profile snapshot and queue a profile
+ * log if it differs. Runs outside the presence listener's sync path; all
+ * change-detection caches are already updated when this fires.
+ */
+function handleCustomStatusProfileChange(userId: string, currentStatus: string | null | undefined, currentActivities: any[]) {
+    try {
+        if (!isOnlineStatus(currentStatus)) return;
+        const user = UserStore.getUser(userId);
+        if (!user) return;
+        const prev = lastKnownUsers.get(userId);
+        if (!prev) return;
+
+        const currentSnapshot = captureProfileSnapshot(user, UserProfileStore, currentActivities);
+        const mergedSnapshot = mergeProfileSnapshots(prev, currentSnapshot);
+        const changes = detectProfileChanges(prev, mergedSnapshot);
+        if (!changes.length) return;
+
+        void persistProfileSnapshot(userId, mergedSnapshot);
+
+        const userConfig = getUserConfig(userId);
+        if (userConfig.logProfileChanges) {
+            queueProfileChangeLog({
+                userId,
+                username: user.username,
+                discriminator: user.discriminator,
+                before: prev,
+                after: mergedSnapshot,
+                changes,
+            });
+        }
+    } catch (e) {
+        logger.error("Custom status profile capture failed", e);
+    }
+}
+
+/**
+ * Cached per-user log lookups for the profile overview card.
+ * The card re-renders every second; this keeps each tick O(1) —
+ * the filter/find work only re-runs when the log array itself changes.
+ */
+type OverviewLogInfo = {
+    userLogs: typeof presenceLogs;
+    lastOnlineLog?: (typeof presenceLogs)[number];
+    lastOfflineLog?: (typeof presenceLogs)[number];
+};
+let overviewCacheSource: typeof presenceLogs | null = null;
+const overviewCache = new Map<string, OverviewLogInfo>();
+
+function getOverviewLogInfo(userId: string): OverviewLogInfo {
+    if (overviewCacheSource !== presenceLogs) {
+        overviewCache.clear();
+        overviewCacheSource = presenceLogs;
+    }
+    let info = overviewCache.get(userId);
+    if (!info) {
+        const userLogs = presenceLogs.filter(log => log.userId === userId);
+        info = {
+            userLogs,
+            lastOnlineLog: userLogs.find(log => isOnlineStatus(log.currentStatus) && !isOnlineStatus(log.previousStatus ?? null)),
+            lastOfflineLog: userLogs.find(log => !isOnlineStatus(log.currentStatus) && isOnlineStatus(log.previousStatus ?? null)),
+        };
+        overviewCache.set(userId, info);
+    }
+    return info;
 }
 
 async function stalkUser(id: string) {
@@ -198,7 +329,14 @@ async function stalkUser(id: string) {
 
 function unStalkUser(id: string) {
     removeFromWhitelist(id);
-    lastKnownUsers.delete(id);
+    // Persist the snapshot removal — untracking must survive reloads
+    void removeProfileSnapshot(id);
+    lastKnownStatuses.delete(id);
+    lastKnownActivities.delete(id);
+    lastKnownActivitySnapshots.delete(id);
+    lastKnownCustomStatusFingerprints.delete(id);
+    lastKnownClientStatuses.delete(id);
+    activeDeviceTimings.delete(id);
     mobileOnlineCandidates.delete(id);
 }
 
@@ -206,7 +344,7 @@ const Section = findComponentByCodeLazy("headingVariant:", ".section", ".header"
 
 export default definePlugin({
     name: "Activity Tracker",
-    description: "Advanced user presence and activity monitoring plugin that logs presence changes, profile updates, and status updates. Track when users change their status, monitor profile edits, view historical activity trends, and receive customizable notifications for selected users.",
+    description: "Logs presence, activity, profile, and message changes for selected users, with per-day history, timelines, and configurable notifications.",
     authors: [{ id: 1217564834825109604n, name: "Scarlett 🎀" }],
     dependencies: ["HeaderBarAPI"],
     settings,
@@ -248,7 +386,7 @@ export default definePlugin({
         }
     ],
     shouldShowStalkerOverview: (userId: string) => {
-        return getWhitelistedIds().includes(userId);
+        return getWhitelistedIdSet().has(userId);
     },
     StalkerOverviewComponent: ErrorBoundary.wrap(({ userId, Divider }: { userId: string; Divider?: any; }) => {
         const [_, forceUpdate] = useState(0);
@@ -258,41 +396,25 @@ export default definePlugin({
             return () => clearInterval(interval);
         }, []);
 
-        const whitelisted = getWhitelistedIds();
-        if (!whitelisted.includes(userId)) return null;
+        if (!getWhitelistedIdSet().has(userId)) return null;
 
-        const isOnline = (status: string | null) => status && !["offline", "invisible"].includes(status?.toLowerCase() ?? "");
         const currentStatus = PresenceStore.getStatus(userId);
-        const online = isOnline(currentStatus);
+        const online = isOnlineStatus(currentStatus);
         const clientStatus = getClientStatusSnapshot(userId);
-        const userLogs = presenceLogs.filter(log => log.userId === userId);
+        const { userLogs, lastOnlineLog, lastOfflineLog } = getOverviewLogInfo(userId);
         const now = Date.now();
         let text: string;
         let lastSeenText = "Unknown";
 
         if (online) {
-            const lastOnlineLog = userLogs.find(log =>
-                isOnline(log.currentStatus) && !isOnline(log.previousStatus ?? null)
-            );
-
-            if (lastOnlineLog) {
-                const duration = now - lastOnlineLog.timestamp;
-                text = `Online for ${getDurationLabel(duration)}`;
-            } else {
-                text = "Online";
-            }
+            text = lastOnlineLog
+                ? `Online for ${getDurationLabel(now - lastOnlineLog.timestamp)}`
+                : "Online";
+        } else if (lastOfflineLog) {
+            text = `Offline for ${getDurationLabel(now - lastOfflineLog.timestamp)}`;
+            lastSeenText = new Date(lastOfflineLog.timestamp).toLocaleString();
         } else {
-            const lastOfflineLog = userLogs.find(log =>
-                !isOnline(log.currentStatus) && isOnline(log.previousStatus ?? null)
-            );
-
-            if (lastOfflineLog) {
-                const duration = now - lastOfflineLog.timestamp;
-                text = `Offline for ${getDurationLabel(duration)}`;
-                lastSeenText = new Date(lastOfflineLog.timestamp).toLocaleString();
-            } else {
-                text = "Offline";
-            }
+            text = "Offline";
         }
 
         const totalLogs = userLogs.length;
@@ -361,8 +483,7 @@ export default definePlugin({
                 if (!user || !user.id) return;
 
                 const { id } = user;
-                const whitelisted = getWhitelistedIds();
-                if (!whitelisted.includes(id)) return;
+                if (!getWhitelistedIdSet().has(id)) return;
 
                 const cur = UserStore.getUser(id);
                 if (!cur) return;
@@ -378,8 +499,7 @@ export default definePlugin({
 
                 const currentAvatar = cur.avatar ?? null;
                 const currentBanner = profileData.banner ?? user.banner ?? cur.banner ?? null;
-                const status = PresenceStore.getStatus(id);
-                const isOnline = status && status !== "offline" && status !== "invisible";
+                const isOnline = isOnlineStatus(PresenceStore.getStatus(id));
                 const currentActivities = PresenceStore.getActivities(id) || [];
                 const customStatusActivity = currentActivities.find(a => a?.type === 4);
                 const customStatus = isOnline
@@ -450,28 +570,7 @@ export default definePlugin({
                             before: prev,
                             after: mergedSnapshot,
                             changes,
-                            onLog: entry => {
-                                if (!userConfig.notifyProfileChanges) return;
-                                const fields = entry.profileChanges?.changedFields ?? changes;
-                                const filteredChanges = fields.filter(change => {
-                                    if (change === "username" && userConfig.notifyUsername !== false) return true;
-                                    if (change === "avatar" && userConfig.notifyAvatar !== false) return true;
-                                    if (change === "banner" && userConfig.notifyBanner !== false) return true;
-                                    if (change === "bio" && userConfig.notifyBio !== false) return true;
-                                    if (change === "pronouns" && userConfig.notifyPronouns !== false) return true;
-                                    if (change === "display_name" && userConfig.notifyGlobalName !== false) return true;
-                                    if (!["username", "avatar", "banner", "bio", "pronouns", "display_name"].includes(change)) return true;
-                                    return false;
-                                });
-                                if (!filteredChanges.length) return;
-                                try {
-                                    showNotification({
-                                        title: `${cur.username} updated profile`,
-                                        body: filteredChanges.map(c => getProfileChangeLabel(c)).join(", "),
-                                        icon: cur.avatar ? `https://cdn.discordapp.com/avatars/${id}/${cur.avatar}.png?size=64` : undefined
-                                    });
-                                } catch { /* ignore */ }
-                            },
+                            onLog: makeProfileChangeNotifier(cur, id, userConfig, changes),
                         });
                     }
                 }
@@ -485,20 +584,24 @@ export default definePlugin({
                 if (!user || !user.id) return;
 
                 const { id } = user;
-                const whitelisted = getWhitelistedIds();
-                if (!whitelisted.includes(id)) return;
+                if (!getWhitelistedIdSet().has(id)) return;
 
                 const prev = lastKnownUsers.get(id);
                 if (!prev) return;
 
                 const cur = UserStore.getUser(id);
                 if (!cur) return;
-                const status = PresenceStore.getStatus(id);
-                const isOnline = status && status !== "offline" && status !== "invisible";
+                const isOnline = isOnlineStatus(PresenceStore.getStatus(id));
                 const currentActivities = PresenceStore.getActivities(id) || [];
                 const capturedSnapshot = captureProfileSnapshot(cur, UserProfileStore, currentActivities);
                 if (capturedSnapshot.bio === undefined) {
-                    fetchUserProfile(id);
+                    // Throttled: USER_UPDATE can fire often and an unpopulated
+                    // UserProfileStore would otherwise mean a request per event
+                    const lastFetch = profileFetchTimestamps.get(id) ?? 0;
+                    if (Date.now() - lastFetch > PROFILE_FETCH_THROTTLE_MS) {
+                        profileFetchTimestamps.set(id, Date.now());
+                        Promise.resolve(fetchUserProfile(id)).catch(e => logger.debug("Throttled profile fetch failed", id, e));
+                    }
                 }
                 if (!isOnline && prev.customStatus !== undefined) {
                     capturedSnapshot.customStatus = prev.customStatus;
@@ -521,28 +624,7 @@ export default definePlugin({
                             before: prev,
                             after: mergedSnapshot,
                             changes,
-                            onLog: entry => {
-                                if (!userConfig.notifyProfileChanges) return;
-                                const fields = entry.profileChanges?.changedFields ?? changes;
-                                const filteredChanges = fields.filter(change => {
-                                    if (change === "username" && userConfig.notifyUsername !== false) return true;
-                                    if (change === "avatar" && userConfig.notifyAvatar !== false) return true;
-                                    if (change === "banner" && userConfig.notifyBanner !== false) return true;
-                                    if (change === "bio" && userConfig.notifyBio !== false) return true;
-                                    if (change === "pronouns" && userConfig.notifyPronouns !== false) return true;
-                                    if (change === "display_name" && userConfig.notifyGlobalName !== false) return true;
-                                    if (!["username", "avatar", "banner", "bio", "pronouns", "display_name"].includes(change)) return true;
-                                    return false;
-                                });
-                                if (!filteredChanges.length) return;
-                                try {
-                                    showNotification({
-                                        title: `${cur.username} updated profile`,
-                                        body: filteredChanges.map(c => getProfileChangeLabel(c)).join(", "),
-                                        icon: cur.avatar ? `https://cdn.discordapp.com/avatars/${id}/${cur.avatar}.png?size=64` : undefined
-                                    });
-                                } catch { /* ignore */ }
-                            },
+                            onLog: makeProfileChangeNotifier(cur, id, userConfig, changes),
                         });
                     }
                 }
@@ -554,13 +636,12 @@ export default definePlugin({
             try {
                 const userId = evt?.user?.id ?? evt?.userId ?? evt?.actor?.id;
                 if (!userId) return;
-                const channelId = evt?.channelId ?? evt?.channel?.id ?? null;
+                // Whitelist first — this fires for every typing user everywhere
+                if (!getWhitelistedIdSet().has(userId)) return;
 
+                const channelId = evt?.channelId ?? evt?.channel?.id ?? null;
                 const user = UserStore.getUser(userId);
                 if (!user) return;
-
-                const whitelisted = getWhitelistedIds();
-                if (!whitelisted.includes(userId)) return;
 
                 const now = Date.now();
                 const cooldownExpiry = typingCooldowns.get(userId);
@@ -590,7 +671,7 @@ export default definePlugin({
                         }
 
                         const snapshot = lastKnownUsers.get(userId);
-                        const avatarUrl = snapshot ? (snapshot.avatar ? `https://cdn.discordapp.com/avatars/${userId}/${snapshot.avatar}.png?size=64` : null) : null;
+                        const avatarUrl = snapshot?.avatar ? cdnAvatarUrl(userId, snapshot.avatar) : null;
 
                         showNotification({
                             title: `${user.username} is typing`,
@@ -614,16 +695,17 @@ export default definePlugin({
                 if (!authorId) return;
 
                 const channelId = payload?.channel_id ?? payload?.channelId ?? msg?.channel_id ?? msg?.channelId ?? msg?.channel?.id ?? null;
-                const messageId = payload?.id ?? msg?.id ?? null;
-                const channel = channelId ? ChannelStore.getChannel(channelId) : null;
-                const channelName = channel?.name;
 
-                if (authorId === UserStore.getCurrentUser().id && channelId) {
+                if (channelId && authorId === UserStore.getCurrentUser()?.id) {
                     recentCurrentUserMessages.set(channelId, Date.now());
                 }
 
-                const whitelisted = getWhitelistedIds();
-                if (!whitelisted.includes(authorId)) return;
+                // Whitelist before any further store lookups — this fires for every message
+                if (!getWhitelistedIdSet().has(authorId)) return;
+
+                const messageId = payload?.id ?? msg?.id ?? null;
+                const channel = channelId ? ChannelStore.getChannel(channelId) : null;
+                const channelName = channel?.name;
 
                 if (channelId) {
                     recentCurrentUserMessages.set(`${channelId}-${authorId}`, Date.now());
@@ -646,31 +728,29 @@ export default definePlugin({
 
                 let content = payload?.content ?? msg.content ?? "";
                 const limit = 100;
-                if (limit > 0 && content.length > limit) content = content.slice(0, limit) + "...";
+                if (content.length > limit) content = content.slice(0, limit) + "...";
 
                 const user = UserStore.getUser(authorId) ?? author;
-                const guildName = guildId ? GuildStore?.getGuild?.(guildId)?.name : undefined;
+                const guildName = GuildStore?.getGuild?.(guildId)?.name;
 
-                if (userConfig.logMessages) {
-                    addPresenceLog({
-                        userId: authorId,
-                        username: user?.username ?? author?.username ?? "unknown",
-                        discriminator: user?.discriminator ?? author?.discriminator,
-                        timestamp: Date.now(),
-                        previousStatus: undefined,
-                        currentStatus: PresenceStore.getStatus(authorId) ?? null,
-                        guildId,
-                        clientStatus: {},
-                        activitySummary: "message",
-                        clientStatusSummary: undefined,
-                        guildName: guildName ?? null,
-                        type: "message",
-                        channelId,
-                        messageContent: content,
-                        messageId,
-                        channelName
-                    } as any);
-                }
+                addPresenceLog({
+                    userId: authorId,
+                    username: user?.username ?? author?.username ?? "unknown",
+                    discriminator: user?.discriminator ?? author?.discriminator,
+                    timestamp: Date.now(),
+                    previousStatus: undefined,
+                    currentStatus: PresenceStore.getStatus(authorId) ?? null,
+                    guildId,
+                    clientStatus: {},
+                    activitySummary: "message",
+                    clientStatusSummary: undefined,
+                    guildName: guildName ?? null,
+                    type: "message",
+                    channelId,
+                    messageContent: content,
+                    messageId,
+                    channelName
+                } as any);
 
                 typingCooldowns.set(authorId, Date.now() + 20_000);
 
@@ -687,12 +767,12 @@ export default definePlugin({
                         }
 
                         const snapshot = lastKnownUsers.get(authorId);
-                        const avatarUrl = snapshot ? (snapshot.avatar ? `https://cdn.discordapp.com/avatars/${authorId}/${snapshot.avatar}.png?size=64` : null) : null;
+                        const avatarUrl = snapshot?.avatar ? cdnAvatarUrl(authorId, snapshot.avatar) : null;
 
                         showNotification({
                             title: `${user?.username ?? author?.username ?? "User"} sent a message ${contextText}`,
                             body: content || "(message hidden)",
-                            icon: avatarUrl ?? (user?.avatar ? `https://cdn.discordapp.com/avatars/${authorId}/${user.avatar}.png?size=64` : undefined)
+                            icon: avatarUrl ?? (user?.avatar ? cdnAvatarUrl(authorId, user.avatar) : undefined)
                         });
                     } catch (e) {  }
                 }
@@ -703,6 +783,7 @@ export default definePlugin({
     },
     presenceListener: null as any,
     presencePrimed: false,
+    deferredLoadTimeout: null as number | null,
     async start() {
         this.presencePrimed = false;
 
@@ -713,289 +794,230 @@ export default definePlugin({
             loadUserConfigs()
         ]);
 
-        // Backfill local avatar/banner archive for already-tracked snapshots
+        // Backfill local avatar/banner archive — only for users still tracked
+        const whitelistedSet = getWhitelistedIdSet();
         for (const [uid, snap] of lastKnownUsers) {
-            void archiveProfileAssets(uid, snap);
+            if (whitelistedSet.has(uid)) void archiveProfileAssets(uid, snap);
         }
 
-        this.presenceListener = async () => {
+        this.presenceListener = () => {
             try {
                 const whitelistedIds = getWhitelistedIds();
                 if (!this.presencePrimed) {
                     for (const userId of whitelistedIds) {
-                        const currentStatus = PresenceStore.getStatus(userId) ?? null;
-                        const currentActivities = PresenceStore.getActivities(userId) || [];
-                        const clientSnap = getClientStatusSnapshot(userId);
-                        lastKnownStatuses.set(userId, currentStatus);
-                        lastKnownActivities.set(userId, currentActivities);
-                        lastKnownClientStatuses.set(userId, clientSnap);
-
-                        const isOnline = (status: string | null) => status && !["offline", "invisible"].includes(status?.toLowerCase() ?? "");
-                        if (isOnline(currentStatus)) {
-                            lastOnlineTimestamps.set(userId, Date.now());
-                        } else {
-                            if (!lastOfflineTimestamps.has(userId)) {
-                                persistLastOfflineTimestamp(userId, Date.now());
-                            }
-                        }
-
-                        // Seed invisible heuristic: pure online on mobile
-                        if ((currentStatus ?? "").toLowerCase() === "online" && (clientSnap.mobile ?? "").toLowerCase() === "online") {
-                            mobileOnlineCandidates.set(userId, true);
-                        } else {
-                            mobileOnlineCandidates.delete(userId);
-                        }
+                        primePresenceState(userId);
                     }
                     this.presencePrimed = true;
                     return;
                 }
 
                 for (const userId of whitelistedIds) {
+                    // Users tracked after startup: seed state, never log a spurious first transition
+                    if (!lastKnownStatuses.has(userId)) {
+                        primePresenceState(userId);
+                        continue;
+                    }
+
+                    // ── Cheap change detection first; snapshot work only when something differs ──
                     const currentStatus = PresenceStore.getStatus(userId);
                     const previousStatus = lastKnownStatuses.get(userId) ?? null;
+                    const statusChanged = currentStatus !== undefined && previousStatus !== currentStatus;
+
+                    const currentClientStatus = getClientStatusSnapshot(userId);
+                    const previousClientStatus = lastKnownClientStatuses.get(userId) ?? {};
+                    const clientStatusChanged = !clientStatusesEqual(previousClientStatus, currentClientStatus);
 
                     const currentActivities = PresenceStore.getActivities(userId) || [];
                     const previousActivities = lastKnownActivities.get(userId) || [];
-                    const currentCustomStatus = currentActivities.find(a => a?.type === 4);
-                    const previousCustomStatus = previousActivities.find(a => a?.type === 4);
-                    const customStatusChanged =
-                        currentCustomStatus?.state !== previousCustomStatus?.state
-                        || customStatusEmojiFingerprint(captureCustomStatusEmoji(currentCustomStatus))
-                            !== customStatusEmojiFingerprint(captureCustomStatusEmoji(previousCustomStatus));
+                    const sameActivityRefs = currentActivities.length === previousActivities.length
+                        && currentActivities.every((a, i) => a === previousActivities[i]);
 
-                    const filteredCurrentActivities = currentActivities.filter(a => a?.type !== 4);
-                    const filteredPreviousActivities = previousActivities.filter(a => a?.type !== 4);
+                    if (!statusChanged && !clientStatusChanged && sameActivityRefs) continue;
 
-                    let activitySnapshot: any[] = [];
-                    let previousActivitySnapshot: any[] = [];
-                    let activitySummary: string | undefined;
-                    try {
-                        activitySnapshot = getActivitySnapshots(filteredCurrentActivities);
-                        previousActivitySnapshot = getActivitySnapshots(filteredPreviousActivities);
-                        activitySummary = formatActivitySummary(filteredCurrentActivities);
-                    } catch (e) {
-                        logger.error("Failed to snapshot activities", e);
-                        activitySnapshot = [];
-                        previousActivitySnapshot = [];
-                    }
-
-                    const statusChanged = previousStatus !== currentStatus && currentStatus !== undefined;
-                    const activitiesChanged = !activitiesSnapshotsEqual(previousActivitySnapshot, activitySnapshot);
-                    const currentClientStatus = getClientStatusSnapshot(userId);
-                    const previousClientStatus = lastKnownClientStatuses.get(userId) ?? {};
-                    let clientStatusChanged = false;
-                    try {
-                        clientStatusChanged = JSON.stringify(currentClientStatus) !== JSON.stringify(previousClientStatus);
-                    } catch {
-                        clientStatusChanged = true;
-                    }
-                    if (customStatusChanged) {
-                        const user = UserStore.getUser(userId);
-                        const isOnline = (status: string | null) => status && !["offline", "invisible"].includes(status?.toLowerCase() ?? "");
-
-                        if (user && isOnline(currentStatus)) {
-                            const currentSnapshot = captureProfileSnapshot(user, UserProfileStore, currentActivities);
-                            const prev = lastKnownUsers.get(userId);
-
-                            if (prev) {
-                                const mergedSnapshot = mergeProfileSnapshots(prev, currentSnapshot);
-                                const changes = detectProfileChanges(prev, mergedSnapshot);
-
-                                if (changes.length > 0) {
-                                    lastKnownUsers.set(userId, mergedSnapshot);
-                                    await persistProfileSnapshot(userId, mergedSnapshot);
-
-                                    const userConfig = getUserConfig(userId);
-                                    if (userConfig.logProfileChanges) {
-                                        queueProfileChangeLog({
-                                            userId,
-                                            username: user.username,
-                                            discriminator: user.discriminator,
-                                            before: prev,
-                                            after: mergedSnapshot,
-                                            changes,
-                                        });
-                                    }
-                                }
-                            }
+                    let activitiesChanged = false;
+                    let customStatusChanged = false;
+                    let activitySnapshot: any[] = lastKnownActivitySnapshots.get(userId) ?? [];
+                    if (!sameActivityRefs) {
+                        const previousSnapshot = lastKnownActivitySnapshots.get(userId)
+                            ?? getActivitySnapshots(previousActivities);
+                        try {
+                            activitySnapshot = getActivitySnapshots(currentActivities);
+                        } catch (e) {
+                            logger.error("Failed to snapshot activities", e);
+                            activitySnapshot = [];
                         }
-                    }
+                        activitiesChanged = !activitiesSnapshotsEqual(previousSnapshot, activitySnapshot);
 
-                    if (statusChanged || activitiesChanged || clientStatusChanged) {
-                        const clientStatusMap = currentClientStatus;
-                        const clientStatusSummary = summarizeClientStatus(clientStatusMap);
+                        const fingerprint = customStatusFingerprintOf(currentActivities.find(a => a?.type === 4));
+                        customStatusChanged = fingerprint !== (lastKnownCustomStatusFingerprints.get(userId) ?? "");
 
-                        // Track pure mobile-online candidate before we overwrite last-known state
-                        const prevCandidate = mobileOnlineCandidates.get(userId) === true;
-                        const nextCandidate = updateMobileOnlineCandidate(
-                            prevCandidate,
-                            previousClientStatus?.mobile,
-                            currentClientStatus?.mobile,
-                            currentStatus
-                        );
-                        mobileOnlineCandidates.set(userId, nextCandidate);
-
-                        lastKnownStatuses.set(userId, currentStatus);
+                        // Update caches immediately (before any async work) so overlapping
+                        // emits can never re-detect — and double-log — the same change.
                         lastKnownActivities.set(userId, currentActivities);
-                        lastKnownClientStatuses.set(userId, currentClientStatus);
+                        lastKnownActivitySnapshots.set(userId, activitySnapshot);
+                        lastKnownCustomStatusFingerprints.set(userId, fingerprint);
+                    }
 
-                        const user = UserStore.getUser(userId);
-                        if (!user) continue;
+                    if (statusChanged) lastKnownStatuses.set(userId, currentStatus ?? null);
+                    if (clientStatusChanged) lastKnownClientStatuses.set(userId, currentClientStatus);
 
-                        let offlineDuration: number | undefined;
-                        let onlineDuration: number | undefined;
-                        const now = Date.now();
+                    if (customStatusChanged) {
+                        handleCustomStatusProfileChange(userId, currentStatus, currentActivities);
+                    }
 
-                        const { result: deviceTimings, changed: deviceChange } = updateDeviceTimings(userId, currentStatus, clientStatusMap, now);
+                    if (!statusChanged && !activitiesChanged && !clientStatusChanged) continue;
 
-                        const isOnline = (status: string | null) => status && !["offline", "invisible"].includes(status?.toLowerCase() ?? "");
+                    const clientStatusSummary = summarizeClientStatus(currentClientStatus);
 
-                        // Per-platform flips (mobile online while desktop already online, etc.)
-                        const rawPlatformChanges = diffClientStatuses(previousClientStatus, currentClientStatus);
-                        const platformChanges: PlatformStatusChange[] = rawPlatformChanges.map(c => {
-                            // Attach how long previous status lasted on this device from deviceTimings
-                            const ended = deviceTimings.find(
-                                (t: any) => t.device === c.device && t.end === now && (t.status ?? "").toLowerCase() === c.previousStatus
-                            );
-                            const previousDurationMs = ended?.start ? now - ended.start : undefined;
-                            return { ...c, previousDurationMs };
-                        });
+                    // Track pure mobile-online candidate before overwriting last-known state
+                    const prevCandidate = mobileOnlineCandidates.get(userId) === true;
+                    const nextCandidate = updateMobileOnlineCandidate(
+                        prevCandidate,
+                        previousClientStatus?.mobile,
+                        currentClientStatus?.mobile,
+                        currentStatus
+                    );
+                    mobileOnlineCandidates.set(userId, nextCandidate);
 
-                        // Chips: one entry per device — ended segment for flips, else ongoing.
-                        // Deduped by device so we never emit Mobile Online three times.
-                        const platformDurations: PlatformDuration[] = [];
-                        const durationDevices = new Set<string>();
-                        for (const change of platformChanges) {
-                            const dev = (change.device ?? "").toLowerCase();
-                            if (!dev || durationDevices.has(dev)) continue;
-                            if (change.previousDurationMs != null && change.previousDurationMs > 0) {
-                                durationDevices.add(dev);
-                                platformDurations.push({
-                                    device: change.device,
-                                    status: change.previousStatus,
-                                    durationMs: change.previousDurationMs,
-                                    ongoing: false,
-                                });
-                            }
-                        }
-                        // Ongoing durations on platforms that didn't flip this tick
-                        for (const timing of deviceTimings) {
-                            if (timing.end != null) continue;
-                            const st = (timing.status ?? "").toLowerCase();
-                            const dev = (timing.device ?? "").toLowerCase();
-                            if (!dev || durationDevices.has(dev)) continue;
-                            if (!st || st === "offline" || st === "invisible") continue;
-                            if (platformChanges.some(c => (c.device ?? "").toLowerCase() === dev)) continue;
-                            if (!timing.start) continue;
-                            const dur = now - timing.start;
-                            if (dur <= 0) continue;
+                    const user = UserStore.getUser(userId);
+                    if (!user) continue;
+
+                    let offlineDuration: number | undefined;
+                    let onlineDuration: number | undefined;
+                    const now = Date.now();
+
+                    const { result: deviceTimings, changed: deviceChange } = updateDeviceTimings(userId, currentStatus, currentClientStatus, now);
+
+                    // Per-platform flips (mobile online while desktop already online, etc.)
+                    const rawPlatformChanges = diffClientStatuses(previousClientStatus, currentClientStatus);
+                    const platformChanges: PlatformStatusChange[] = rawPlatformChanges.map(c => {
+                        // Attach how long previous status lasted on this device from deviceTimings
+                        const ended = deviceTimings.find(
+                            (t: any) => t.device === c.device && t.end === now && (t.status ?? "").toLowerCase() === c.previousStatus
+                        );
+                        const previousDurationMs = ended?.start ? now - ended.start : undefined;
+                        return { ...c, previousDurationMs };
+                    });
+
+                    // Chips: one entry per device — ended segment for flips, else ongoing.
+                    // Deduped by device so we never emit Mobile Online three times.
+                    const platformDurations: PlatformDuration[] = [];
+                    const durationDevices = new Set<string>();
+                    for (const change of platformChanges) {
+                        const dev = (change.device ?? "").toLowerCase();
+                        if (!dev || durationDevices.has(dev)) continue;
+                        if (change.previousDurationMs != null && change.previousDurationMs > 0) {
                             durationDevices.add(dev);
                             platformDurations.push({
-                                device: timing.device,
-                                status: st,
-                                durationMs: dur,
-                                ongoing: true,
+                                device: change.device,
+                                status: change.previousStatus,
+                                durationMs: change.previousDurationMs,
+                                ongoing: false,
                             });
                         }
-
-                        // Overall session durations only on overall online/offline boundary
-                        // (do NOT stamp cumulative "Online 2h" on every platform-only flip)
-                        if (statusChanged) {
-                            if (isOnline(currentStatus)) {
-                                if (!isOnline(previousStatus)) {
-                                    const lastOffline = lastOfflineTimestamps.get(userId);
-                                    if (lastOffline) offlineDuration = now - lastOffline;
-                                    lastOnlineTimestamps.set(userId, now);
-                                }
-                            } else if (!isOnline(currentStatus)) {
-                                if (isOnline(previousStatus)) {
-                                    const lastOnline = lastOnlineTimestamps.get(userId);
-                                    if (lastOnline) onlineDuration = now - lastOnline;
-                                    persistLastOfflineTimestamp(userId, now);
-                                }
-                            }
-
-                            offlineDuration ? offlineDurations.set(userId, offlineDuration) : offlineDurations.delete(userId);
-                            onlineDuration ? onlineDurations.set(userId, onlineDuration) : onlineDurations.delete(userId);
-                        }
-
-                        // Online (exactly) → Offline on mobile, skipping Idle → often Invisible
-                        const potentiallyInvisible = statusChanged && isPotentiallyInvisibleTransition({
-                            previousStatus,
-                            currentStatus,
-                            previousClientStatus,
-                            mobileOnlineCandidate: prevCandidate || nextCandidate
+                    }
+                    // Ongoing durations on platforms that didn't flip this tick
+                    for (const timing of deviceTimings) {
+                        if (timing.end != null) continue;
+                        const st = (timing.status ?? "").toLowerCase();
+                        const dev = (timing.device ?? "").toLowerCase();
+                        if (!dev || durationDevices.has(dev)) continue;
+                        if (!st || st === "offline" || st === "invisible") continue;
+                        if (platformChanges.some(c => (c.device ?? "").toLowerCase() === dev)) continue;
+                        if (!timing.start) continue;
+                        const dur = now - timing.start;
+                        if (dur <= 0) continue;
+                        durationDevices.add(dev);
+                        platformDurations.push({
+                            device: timing.device,
+                            status: st,
+                            durationMs: dur,
+                            ongoing: true,
                         });
+                    }
 
-                        if (!isOnline(currentStatus)) {
-                            mobileOnlineCandidates.delete(userId);
-                        }
-
-                        const userConfig = getUserConfig(userId);
-                        if (userConfig.logPresenceChanges) {
-                            const isOnlineTransition = statusChanged && isOnline(currentStatus) && !isOnline(previousStatus);
-
-                            const entry = {
-                                userId,
-                                username: user.username,
-                                discriminator: user.discriminator,
-                                timestamp: now,
-                                // Keep overall prev/curr always when either overall or platform changed
-                                // so logs stay readable; undefined previousStatus only for pure activity
-                                previousStatus: (statusChanged || platformChanges.length > 0)
-                                    ? previousStatus
-                                    : undefined,
-                                currentStatus,
-                                guildId: undefined,
-                                clientStatus: clientStatusMap,
-                                previousClientStatus: previousClientStatus ?? undefined,
-                                activitySummary,
-                                clientStatusSummary,
-                                guildName: null,
-                                offlineDuration,
-                                onlineDuration,
-                                activities: activitySnapshot,
-                                type: "presence" as const,
-                                deviceTimings,
-                                deviceChange: deviceChange || platformChanges.length > 0,
-                                activityChange: activitiesChanged,
-                                platformChanges: platformChanges.length > 0 ? platformChanges : undefined,
-                                platformDurations: platformDurations.length > 0 ? platformDurations : undefined,
-                                potentiallyInvisible: potentiallyInvisible || undefined
-                            };
-
-                            if (isOnlineTransition) {
-                                const pending = pendingOnlineLogs.get(userId);
-                                if (pending) clearTimeout(pending.timeout);
-
-                                addPresenceLog(entry);
-                                pendingOnlineLogs.delete(userId);
-                            } else {
-                                if (!pendingOnlineLogs.has(userId)) {
-                                    if (clientStatusChanged && !statusChanged && !activitiesChanged) {
-                                        addPresenceLog(entry);
-                                    } else if (statusChanged) {
-                                        const pending = pendingActivityLogs.get(userId);
-                                        if (pending) {
-                                            clearTimeout(pending.timeout);
-                                            pendingActivityLogs.delete(userId);
-                                        }
-                                        addPresenceLog(entry);
-                                    } else if (activitiesChanged) {
-                                        const pending = pendingActivityLogs.get(userId);
-                                        if (pending) clearTimeout(pending.timeout);
-
-                                        const timeout = setTimeout(() => {
-                                            addPresenceLog(pendingActivityLogs.get(userId)?.entry ?? entry);
-                                            pendingActivityLogs.delete(userId);
-                                            activityLogCooldowns.set(userId, Date.now());
-                                        }, 1000);
-
-                                        pendingActivityLogs.set(userId, { timeout, entry });
-                                    }
-                                }
+                    // Overall session durations only on overall online/offline boundary
+                    // (do NOT stamp cumulative "Online 2h" on every platform-only flip)
+                    if (statusChanged) {
+                        if (isOnlineStatus(currentStatus)) {
+                            if (!isOnlineStatus(previousStatus)) {
+                                const lastOffline = lastOfflineTimestamps.get(userId);
+                                if (lastOffline) offlineDuration = now - lastOffline;
+                                lastOnlineTimestamps.set(userId, now);
                             }
+                        } else if (isOnlineStatus(previousStatus)) {
+                            const lastOnline = lastOnlineTimestamps.get(userId);
+                            if (lastOnline) onlineDuration = now - lastOnline;
+                            persistLastOfflineTimestamp(userId, now);
                         }
+                    }
+
+                    // Online (exactly) → Offline on mobile, skipping Idle → often Invisible
+                    const potentiallyInvisible = statusChanged && isPotentiallyInvisibleTransition({
+                        previousStatus,
+                        currentStatus,
+                        previousClientStatus,
+                        mobileOnlineCandidate: prevCandidate || nextCandidate
+                    });
+
+                    if (!isOnlineStatus(currentStatus)) {
+                        mobileOnlineCandidates.delete(userId);
+                    }
+
+                    const userConfig = getUserConfig(userId);
+                    if (!userConfig.logPresenceChanges) continue;
+
+                    const entry = {
+                        userId,
+                        username: user.username,
+                        discriminator: user.discriminator,
+                        timestamp: now,
+                        // Keep overall prev/curr always when either overall or platform changed
+                        // so logs stay readable; undefined previousStatus only for pure activity
+                        previousStatus: (statusChanged || platformChanges.length > 0)
+                            ? previousStatus
+                            : undefined,
+                        currentStatus,
+                        guildId: undefined,
+                        clientStatus: currentClientStatus,
+                        previousClientStatus: previousClientStatus ?? undefined,
+                        activitySummary: formatActivitySummary(currentActivities),
+                        clientStatusSummary,
+                        guildName: null,
+                        offlineDuration,
+                        onlineDuration,
+                        activities: activitySnapshot,
+                        type: "presence" as const,
+                        deviceTimings,
+                        deviceChange: deviceChange || platformChanges.length > 0,
+                        activityChange: activitiesChanged,
+                        platformChanges: platformChanges.length > 0 ? platformChanges : undefined,
+                        platformDurations: platformDurations.length > 0 ? platformDurations : undefined,
+                        potentiallyInvisible: potentiallyInvisible || undefined
+                    };
+
+                    if (statusChanged) {
+                        // Status changes always log immediately; drop any queued
+                        // activity log so it can't fire a stale entry afterwards.
+                        const pending = pendingActivityLogs.get(userId);
+                        if (pending) {
+                            clearTimeout(pending.timeout);
+                            pendingActivityLogs.delete(userId);
+                        }
+                        addPresenceLog(entry);
+                    } else if (activitiesChanged) {
+                        // Activity changes debounce 1s (games flicker details rapidly)
+                        const pending = pendingActivityLogs.get(userId);
+                        if (pending) clearTimeout(pending.timeout);
+
+                        const timeout = setTimeout(() => {
+                            addPresenceLog(pendingActivityLogs.get(userId)?.entry ?? entry);
+                            pendingActivityLogs.delete(userId);
+                        }, 1000);
+
+                        pendingActivityLogs.set(userId, { timeout, entry });
+                    } else if (clientStatusChanged) {
+                        addPresenceLog(entry);
                     }
                 }
             } catch (e) {
@@ -1008,7 +1030,8 @@ export default definePlugin({
 
         await loadPresenceLogs();
         // Native helpers can register slightly after plugin start — retry once
-        window.setTimeout(() => {
+        this.deferredLoadTimeout = window.setTimeout(() => {
+            this.deferredLoadTimeout = null;
             loadPresenceLogs().catch(e => logger.error("Deferred log load failed", e));
         }, 1500);
     },
@@ -1019,10 +1042,14 @@ export default definePlugin({
         }
         removeContextMenuPatch("user-context", contextMenuPatch);
 
-        pendingOnlineLogs.forEach(p => clearTimeout(p.timeout));
-        pendingOnlineLogs.clear();
-        pendingActivityLogs.forEach(p => clearTimeout(p.timeout));
-        pendingActivityLogs.clear();
+        if (this.deferredLoadTimeout != null) {
+            clearTimeout(this.deferredLoadTimeout);
+            this.deferredLoadTimeout = null;
+        }
+
+        // Clear all pending timers and in-memory state so a re-enable starts clean
+        resetTrackerRuntimeState();
+        this.presencePrimed = false;
     }
 });
 

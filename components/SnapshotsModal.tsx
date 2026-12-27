@@ -1,6 +1,3 @@
-
-
-
 import { classNameFactory } from "@api/Styles";
 import { ModalCloseButton, ModalContent, ModalHeader, ModalProps, ModalRoot, ModalSize, openModal } from "@utils/modal";
 import { Paragraph } from "@components/Paragraph";

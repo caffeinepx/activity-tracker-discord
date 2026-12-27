@@ -38,45 +38,64 @@ export function SegmentedControl({
             return;
         }
 
-        const safeId = String(activeId).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-        const active = root.querySelector(`[data-at-seg="${safeId}"]`) as HTMLElement | null;
-        if (!active) {
-            pill.style.opacity = "0";
-            return;
-        }
+        const position = (animateMove: boolean) => {
+            const safeId = String(activeId).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            const active = root.querySelector(`[data-at-seg="${safeId}"]`) as HTMLElement | null;
+            if (!active) {
+                pill.style.opacity = "0";
+                return;
+            }
 
-        const rootBox = root.getBoundingClientRect();
-        const box = active.getBoundingClientRect();
-        const next = {
-            left: box.left - rootBox.left + root.scrollLeft,
-            top: box.top - rootBox.top + root.scrollTop,
-            width: box.width,
-            height: box.height,
+            const rootBox = root.getBoundingClientRect();
+            const box = active.getBoundingClientRect();
+            const next = {
+                left: box.left - rootBox.left + root.scrollLeft,
+                top: box.top - rootBox.top + root.scrollTop,
+                width: box.width,
+                height: box.height,
+            };
+
+            pill.style.opacity = "1";
+
+            if (!animateMove) {
+                controlsRef.current?.stop();
+                pill.style.left = `${next.left}px`;
+                pill.style.top = `${next.top}px`;
+                pill.style.width = `${next.width}px`;
+                pill.style.height = `${next.height}px`;
+                return;
+            }
+
+            controlsRef.current?.stop();
+            controlsRef.current = animate(
+                pill,
+                {
+                    left: `${next.left}px`,
+                    top: `${next.top}px`,
+                    width: `${next.width}px`,
+                    height: `${next.height}px`,
+                } as any,
+                { duration: 0.28, ease: EASE_OUT }
+            );
         };
 
-        pill.style.opacity = "1";
+        position(!first.current);
+        first.current = false;
 
-        if (first.current) {
-            first.current = false;
-            pill.style.left = `${next.left}px`;
-            pill.style.top = `${next.top}px`;
-            pill.style.width = `${next.width}px`;
-            pill.style.height = `${next.height}px`;
-            return;
+        // Container size changes (window resize, label wrap) re-place the pill
+        // without animation — previously every parent render forced a sync
+        // layout via the `children` dependency instead.
+        let ro: ResizeObserver | null = null;
+        if (typeof ResizeObserver !== "undefined") {
+            let initial = true;
+            ro = new ResizeObserver(() => {
+                if (initial) { initial = false; return; }
+                position(false);
+            });
+            ro.observe(root);
         }
-
-        controlsRef.current?.stop();
-        controlsRef.current = animate(
-            pill,
-            {
-                left: `${next.left}px`,
-                top: `${next.top}px`,
-                width: `${next.width}px`,
-                height: `${next.height}px`,
-            } as any,
-            { duration: 0.28, ease: EASE_OUT }
-        );
-    }, [activeId, enabled, children]);
+        return () => ro?.disconnect();
+    }, [activeId, enabled]);
 
     useEffect(() => () => {
         controlsRef.current?.stop();

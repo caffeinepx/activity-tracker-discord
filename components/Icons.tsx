@@ -1,4 +1,3 @@
-
 import type { SVGProps } from "react";
 import { Tooltip } from "@webpack/common";
 import { formatTimestamp, getPlatformLabel } from "../utils";

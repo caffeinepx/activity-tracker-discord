@@ -1,10 +1,7 @@
-
-
-
 import { Logger } from "@utils/Logger";
-import { ApplicationStore } from "@webpack/common";
+import { ApplicationStore, PresenceStore } from "@webpack/common";
 
-import { isDebugEnabled, settings } from "./settings";
+import { getWhitelistedIds, getWhitelistedIdSet, isDebugEnabled, settings } from "./settings";
 
 const _logger = new Logger("Stalker", "#a7d46d");
 
@@ -33,21 +30,52 @@ export const logger = {
 };
 
 export function addToWhitelist(id: string) {
-    const items = settings.store.whitelistedIds ? settings.store.whitelistedIds.split(",").map(s => s.trim()).filter(Boolean) : [];
-    if (!items.includes(id)) items.push(id);
-    settings.store.whitelistedIds = items.join(",");
+    const items = getWhitelistedIds();
+    if (!items.includes(id)) {
+        settings.store.whitelistedIds = [...items, id].join(",");
+    }
 }
 
 export function removeFromWhitelist(id: string) {
-    const items = settings.store.whitelistedIds ? settings.store.whitelistedIds.split(",").map(s => s.trim()).filter(Boolean) : [];
-    const index = items.indexOf(id);
-    if (index !== -1) items.splice(index, 1);
-    settings.store.whitelistedIds = items.join(",");
+    const items = getWhitelistedIds();
+    if (items.includes(id)) {
+        settings.store.whitelistedIds = items.filter(x => x !== id).join(",");
+    }
 }
 
 export function isInWhitelist(id: string) {
-    const items = settings.store.whitelistedIds ? settings.store.whitelistedIds.split(",").map(s => s.trim()).filter(Boolean) : [];
-    return items.includes(id);
+    return getWhitelistedIdSet().has(id);
+}
+
+/** True for online/idle/dnd — offline, invisible and unknown are "not online". */
+export function isOnlineStatus(status?: string | null): boolean {
+    return !isOfflineStatus(status);
+}
+
+/** Discord CDN avatar URL (static png, as used for notification icons and row avatars). */
+export function cdnAvatarUrl(userId: string, avatarHash: string, size = 64): string {
+    return `https://cdn.discordapp.com/avatars/${userId}/${avatarHash}.png?size=${size}`;
+}
+
+/** Discord embed default avatar (0–5) from snowflake. */
+export function defaultDiscordAvatarUrl(userId?: string): string {
+    let idx = 0;
+    try {
+        if (userId) idx = Number((BigInt(userId) >> 22n) % 6n);
+    } catch { /* ignore */ }
+    return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+}
+
+/** Display name with the usual fallbacks (globalName → global_name → username). */
+export function displayNameOf(user: any, fallback = "User"): string {
+    return user?.globalName || user?.global_name || user?.username || fallback;
+}
+
+/** Merged client-status map for a user (per-platform statuses from PresenceStore). */
+export function getClientStatusSnapshot(userId: string): Record<string, string> {
+    const stateStatuses = (PresenceStore as any)?.getState?.()?.clientStatuses?.[userId];
+    const direct = (PresenceStore as any)?.getClientStatuses?.(userId);
+    return { ...(stateStatuses ?? {}), ...(direct ?? {}) };
 }
 export function getAvatarDecorationUrl(decorationData: { asset: string; skuId?: string; sku_id?: string; } | null | undefined): string | null {
     if (!decorationData?.asset) return null;
@@ -162,13 +190,6 @@ export function getNameplateStaticUrl(nameplate?: { asset?: string } | null): st
     return `https://cdn.discordapp.com/assets/collectibles/${path}static.png`;
 }
 
-export function getNameplateAssetUrl(nameplate?: { asset?: string } | null): string | null {
-    const asset = nameplate?.asset;
-    if (!asset) return null;
-    const path = asset.endsWith("/") ? asset : `${asset}/`;
-    return `https://cdn.discordapp.com/assets/collectibles/${path}asset.png`;
-}
-
 /** Rough palette → CSS colors for nameplate tint fallback. */
 export function getNameplatePaletteColors(palette?: string | null): { bg: string; fg: string } | null {
     if (!palette) return null;
@@ -198,15 +219,6 @@ export function fingerprintProfileEffect(effect: any): string | null {
     if (!effect) return null;
     return String(effect.id ?? effect.sku_id ?? effect.skuId ?? "") || null;
 }
-
-export type ResolvedProfileEffectPreview = {
-    id: string;
-    title: string;
-    /** Overlay image — same role as Discord `.profileEffects img.effect`. */
-    effectUrl: string | null;
-    thumbnailUrl: string | null;
-    accessibilityLabel: string | null;
-};
 
 /** Prefer Discord's live overlay src (`media/v1/collectibles-shop/...` or assets/content). */
 export function pickEffectOverlayUrl(obj: any): string | null {
@@ -241,97 +253,11 @@ export function pickEffectOverlayUrl(obj: any): string | null {
     return null;
 }
 
-function pickEffectThumb(obj: any): string | null {
-    if (!obj) return null;
-    const urls = [
-        obj.thumbnailPreviewSrc,
-        obj.thumbnail_preview_src,
-        obj.staticFrameSrc,
-        obj.static_frame_src,
-        obj.reducedMotionSrc,
-        obj.reduced_motion_src,
-        obj.effectSrc,
-        obj.assets?.static_image_url,
-        obj.assets?.animated_image_url,
-    ];
-    for (const u of urls) {
-        if (typeof u === "string" && u.startsWith("http")) return u;
-    }
-    if (Array.isArray(obj.effects)) {
-        for (const layer of obj.effects) {
-            const src = layer?.src ?? layer?.url;
-            if (typeof src === "string" && src.startsWith("http")) return src;
-        }
-    }
-    return null;
-}
-
-function shortEffectLabel(id: string): string {
-    return id.length > 6 ? `Effect …${id.slice(-4)}` : `Effect ${id}`;
-}
-
-/**
- * Resolve a displayable profile-effect preview from logged data and/or Discord shop catalog.
- * User profiles usually only carry `{ id, sku_id }` — thumbs/titles live in the catalog.
- */
-export function resolveProfileEffectPreview(
-    effect: {
-        id?: string;
-        skuId?: string;
-        sku_id?: string;
-        title?: string | null;
-        accessibilityLabel?: string | null;
-        effectSrc?: string | null;
-        thumbnailPreviewSrc?: string | null;
-        staticFrameSrc?: string | null;
-        reducedMotionSrc?: string | null;
-        effects?: Array<{ src?: string; }> | null;
-    } | string | null | undefined
-): ResolvedProfileEffectPreview | null {
-    if (!effect) return null;
-    const id = typeof effect === "string"
-        ? effect
-        : String(effect.id ?? effect.sku_id ?? effect.skuId ?? "");
-    if (!id) return null;
-
-    let title = typeof effect === "object" ? (effect.title ?? null) : null;
-    let accessibilityLabel = typeof effect === "object" ? (effect.accessibilityLabel ?? null) : null;
-    let effectUrl = typeof effect === "object" ? pickEffectOverlayUrl(effect) : null;
-    let thumbnailUrl = typeof effect === "object" ? pickEffectThumb(effect) : null;
-
-    if (!effectUrl || !thumbnailUrl || !title) {
-        try {
-            const catalog = lookupProfileEffectInCatalog(id)
-                ?? (typeof effect === "object" && (effect.sku_id || effect.skuId)
-                    ? lookupProfileEffectInCatalog(String(effect.sku_id ?? effect.skuId))
-                    : null);
-            if (catalog) {
-                title = title || catalog.title || catalog.name || null;
-                accessibilityLabel = accessibilityLabel
-                    || catalog.accessibilityLabel
-                    || catalog.accessibility_label
-                    || null;
-                effectUrl = effectUrl || pickEffectOverlayUrl(catalog);
-                thumbnailUrl = thumbnailUrl || pickEffectThumb(catalog);
-            }
-        } catch { /* catalog unavailable */ }
-    }
-
-    return {
-        id,
-        title: title || accessibilityLabel || shortEffectLabel(id),
-        effectUrl: effectUrl || thumbnailUrl,
-        thumbnailUrl: thumbnailUrl || effectUrl,
-        accessibilityLabel: accessibilityLabel || title,
-    };
-}
-
 /** Best-effort lookup of PROFILE_EFFECT (type 1) collectible by id/sku in Discord stores. */
 function lookupProfileEffectInCatalog(idOrSku: string): any | null {
     if (!idOrSku) return null;
     const stores: any[] = [];
     try {
-        // @ts-expect-error optional webpack
         const { findStore } = require("@webpack") as any;
         if (typeof findStore === "function") {
             for (const name of [
@@ -613,9 +539,6 @@ export function extractProfileCosmetics(user: any, profile?: any) {
         avatarDecoration: sawDecoration ? (avatarDecorationData?.asset ?? null) : undefined,
         nameplateData,
         nameplate: sawNameplateField ? fingerprintNameplate(nameplateData) : undefined,
-        // Profile frames: not tracked (logging/overlay was unreliable)
-        profileFrameData: undefined,
-        profileFrame: undefined,
         profileEffectData: sawEffectField
             ? (profileEffectData?.id ? profileEffectData : null)
             : undefined,
@@ -797,7 +720,7 @@ export function buildPresenceNotifyCopy(opts: {
     } = opts;
 
     if (potentiallyInvisible) {
-        let body = "⚠️ Potentially invisible — Online → Offline on mobile without Idle (Discord mobile normally idles first)";
+        let body = "⚠️ Potentially invisible: mobile went straight from online to offline without idling";
         if (onlineDuration) body += ` · was online ${getDurationLabel(onlineDuration)}`;
         return { title: `${username} may be invisible`, body };
     }

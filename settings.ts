@@ -1,6 +1,3 @@
-
-
-
 import { definePluginSettings } from "@api/Settings";
 import { OptionType } from "@utils/types";
 
@@ -25,17 +22,17 @@ export const settings = definePluginSettings({
     whitelistedIds: {
         default: "",
         type: OptionType.STRING,
-        description: "Whitelisted user IDs to stalk"
+        description: "Comma-separated user IDs to track"
     },
     historyRetentionDays: {
         default: DEFAULT_HISTORY_RETENTION_DAYS,
         type: OptionType.NUMBER,
-        description: "How many days of presence history to retain (0 to keep everything)"
+        description: "Days of history to keep (0 keeps everything)"
     },
     screenshotRedactMode: {
         default: "redact" as ScreenshotRedactMode,
         type: OptionType.SELECT,
-        description: "How identities are hidden when Screenshot Mode is on in Activity History",
+        description: "How identities are hidden in screenshot mode",
         options: [
             { label: "Redact (default avatar + @user)", value: "redact", default: true },
             { label: "Blur", value: "blur" },
@@ -45,7 +42,7 @@ export const settings = definePluginSettings({
     uiMode: {
         default: "customThemed" as UiMode,
         type: OptionType.SELECT,
-        description: "History / settings UI style",
+        description: "Visual style for the history and settings windows",
         options: [
             {
                 label: "Custom UI + theme colors",
@@ -61,12 +58,12 @@ export const settings = definePluginSettings({
     showToolbarIcon: {
         default: true,
         type: OptionType.BOOLEAN,
-        description: "Show Activity History eye button in the channel toolbar (next to call / pin / etc.)"
+        description: "Show the Activity History button in the channel toolbar"
     },
     toolbarOnlyTrackedUsers: {
         default: false,
         type: OptionType.BOOLEAN,
-        description: "Only show the toolbar button in DMs with tracked users (otherwise show on all channels)"
+        description: "Only show the toolbar button in DMs with tracked users"
     },
     debug: {
         default: false,
@@ -76,36 +73,36 @@ export const settings = definePluginSettings({
     enableAnimations: {
         default: true,
         type: OptionType.BOOLEAN,
-        description: "Master switch for Activity Tracker UI animations"
+        description: "Enable UI animations"
     },
     animLists: {
         default: true,
         type: OptionType.BOOLEAN,
-        description: "Animate log list entrance and section/day panel swaps"
+        description: "Animate list entrances and panel transitions"
     },
     animFilters: {
         default: true,
         type: OptionType.BOOLEAN,
-        description: "Sliding pill on platform filters and insights tabs"
+        description: "Animate the platform filter and tab highlights"
     },
     animStatusFx: {
         default: true,
         type: OptionType.BOOLEAN,
-        description: "Ongoing chip border trail / shimmer and potentially-invisible glow"
+        description: "Status effects on ongoing chips and flagged entries"
     },
     animProfileSpotlight: {
         default: true,
         type: OptionType.BOOLEAN,
-        description: "Spotlight border on profile change before/after preview"
+        description: "Spotlight effect on profile change previews"
     },
     animContinuousMode: {
         default: "subtle" as AnimContinuousMode,
         type: OptionType.SELECT,
-        description: "How continuous effects (trail, shimmer, glow) run",
+        description: "When continuous effects (trail, shimmer, glow) are active",
         options: [
-            { label: "Subtle — slow, pause when off-screen (recommended)", value: "subtle", default: true },
-            { label: "Always — run while History is open", value: "always" },
-            { label: "Hover — only while hovering the row / chip / card", value: "hover" },
+            { label: "Subtle (pauses off-screen)", value: "subtle", default: true },
+            { label: "Always", value: "always" },
+            { label: "On hover", value: "hover" },
         ]
     }
 });
@@ -117,8 +114,28 @@ export function getScreenshotRedactMode(): ScreenshotRedactMode {
     return "redact";
 }
 
+// Memoized whitelist parse — the raw CSV is re-read on every presence emit,
+// so cache the parsed forms until the setting string actually changes.
+let whitelistCacheRaw: string | null = null;
+let whitelistCacheIds: string[] = [];
+let whitelistCacheSet: Set<string> = new Set();
+
+function refreshWhitelistCache() {
+    const raw = settings.store.whitelistedIds ?? "";
+    if (raw === whitelistCacheRaw) return;
+    whitelistCacheRaw = raw;
+    whitelistCacheIds = raw ? raw.split(",").map(s => s.trim()).filter(Boolean) : [];
+    whitelistCacheSet = new Set(whitelistCacheIds);
+}
+
 export function getWhitelistedIds(): string[] {
-    return settings.store.whitelistedIds ? settings.store.whitelistedIds.split(",").map(s => s.trim()).filter(Boolean) : [];
+    refreshWhitelistCache();
+    return whitelistCacheIds;
+}
+
+export function getWhitelistedIdSet(): Set<string> {
+    refreshWhitelistCache();
+    return whitelistCacheSet;
 }
 
 export function getRetentionDays() {

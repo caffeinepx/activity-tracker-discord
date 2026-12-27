@@ -6,7 +6,7 @@
 import { React, useEffect, useRef } from "@webpack/common";
 
 import type { AnimContinuousMode } from "../../settings";
-import { cn, prefersReducedMotion } from "./utils";
+import { cn, observeInView, prefersReducedMotion } from "./utils";
 
 export type BorderTrailProps = {
     className?: string;
@@ -50,21 +50,16 @@ export function BorderTrail({
             return;
         }
 
-        // subtle — pause when off-screen
+        // subtle — pause when off-screen (shared observer across all trails)
         const target = observeRoot ?? el.parentElement;
-        if (!target || typeof IntersectionObserver === "undefined") {
+        if (!target) {
             targetAnim.style.animationPlayState = "running";
             return;
         }
 
-        const io = new IntersectionObserver(
-            ([entry]) => {
-                targetAnim.style.animationPlayState = entry.isIntersecting ? "running" : "paused";
-            },
-            { threshold: 0.15 }
-        );
-        io.observe(target);
-        return () => io.disconnect();
+        return observeInView(target, visible => {
+            targetAnim.style.animationPlayState = visible ? "running" : "paused";
+        });
     }, [mode, observeRoot]);
 
     if (prefersReducedMotion()) return null;

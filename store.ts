@@ -1,15 +1,15 @@
-
-
-
 import * as DataStore from "@api/DataStore";
 import { showNotification } from "@api/Notifications";
 import { PluginNative } from "@utils/types";
 import { GuildStore, RestAPI, UserStore } from "@webpack/common";
 
-import { getRetentionCutoffMs, getWhitelistedIds } from "./settings";
+import { logEntryDedupeKey } from "./logKey";
+import { getRetentionCutoffMs, getWhitelistedIds, isDebugEnabled } from "./settings";
 import { MutualFriendRef, MutualGuildRef, PresenceLogEntry, ProfileChanges, ProfileEffectData, ProfileSnapshot, UserStalkerConfig } from "./types";
 import {
+    addToWhitelist,
     buildPresenceNotifyCopy,
+    cdnAvatarUrl,
     extractProfileCosmetics,
     formatTimestamp,
     getDurationLabel,
@@ -17,7 +17,6 @@ import {
     logger,
     hasProfileThemeColors,
     pickEffectOverlayUrl,
-    resolveProfileEffectPreview,
     resolveTrackedBannerColor,
     statusMatchesNotifyToggle,
 } from "./utils";
@@ -40,17 +39,18 @@ export function isDesktopEnv() {
     return !!getNativeHelper();
 }
 
-/** Prefer isDesktopEnv() — this is updated on each loadPresenceLogs call */
-export let isDesktop = false;
-
 export async function readUserLogs(userId: string, cutoffMs?: number): Promise<PresenceLogEntry[]> {
     const native = getNativeHelper();
     if (native) {
         return await native.readLogs(userId, cutoffMs);
     }
     try {
-        const logs = await DataStore.get(`stalker-logs-${userId}`) as PresenceLogEntry[] | undefined;
-        if (!Array.isArray(logs)) return [];
+        const stored = await DataStore.get(`stalker-logs-${userId}`) as PresenceLogEntry[] | undefined;
+        // Include not-yet-flushed batched appends so reads never miss fresh entries
+        const pending = pendingWebAppends.get(userId);
+        const logs = pending?.length
+            ? [...pending, ...(Array.isArray(stored) ? stored : [])]
+            : (Array.isArray(stored) ? stored : []);
         if (cutoffMs) {
             return logs.filter(log => log.timestamp >= cutoffMs);
         }
@@ -61,6 +61,37 @@ export async function readUserLogs(userId: string, cutoffMs?: number): Promise<P
     }
 }
 
+// Web/DataStore appends are batched: the old path re-read and re-wrote the
+// full (up to 50k entry) array per log. Native jsonl appends are unaffected.
+const pendingWebAppends = new Map<string, PresenceLogEntry[]>();
+let webAppendFlushTimer: ReturnType<typeof setTimeout> | null = null;
+const WEB_APPEND_FLUSH_MS = 2000;
+
+async function flushWebAppends() {
+    if (webAppendFlushTimer != null) {
+        clearTimeout(webAppendFlushTimer);
+        webAppendFlushTimer = null;
+    }
+    if (!pendingWebAppends.size) return;
+    const batches = new Map(pendingWebAppends);
+    pendingWebAppends.clear();
+    for (const [userId, entries] of batches) {
+        try {
+            // Append without discarding history that failed to load
+            const existing = await DataStore.get(`stalker-logs-${userId}`) as PresenceLogEntry[] | undefined;
+            const next = [...entries, ...(Array.isArray(existing) ? existing : [])];
+            // Soft cap for browser storage only (native uses jsonl files)
+            const MAX_WEB_LOGS = 50_000;
+            await DataStore.set(
+                `stalker-logs-${userId}`,
+                next.length > MAX_WEB_LOGS ? next.slice(0, MAX_WEB_LOGS) : next
+            );
+        } catch (e) {
+            logger.error(`Failed to append web logs for user ${userId}`, e);
+        }
+    }
+}
+
 export async function appendUserLog(userId: string, entry: PresenceLogEntry, cutoffMs: number) {
     const native = getNativeHelper();
     if (native) {
@@ -68,18 +99,14 @@ export async function appendUserLog(userId: string, entry: PresenceLogEntry, cut
         await native.appendLog(userId, entry, cutoffMs);
         return;
     }
-    try {
-        // Web/DataStore: append without discarding history that failed to load
-        const existing = await readUserLogs(userId); // no cutoff — keep full store
-        const next = [entry, ...(Array.isArray(existing) ? existing : [])];
-        // Soft cap for browser storage only (native uses jsonl files)
-        const MAX_WEB_LOGS = 50_000;
-        await DataStore.set(
-            `stalker-logs-${userId}`,
-            next.length > MAX_WEB_LOGS ? next.slice(0, MAX_WEB_LOGS) : next
-        );
-    } catch (e) {
-        logger.error(`Failed to append web log for user ${userId}`, e);
+    const pending = pendingWebAppends.get(userId);
+    if (pending) {
+        pending.unshift(entry); // keep newest-first, matching stored order
+    } else {
+        pendingWebAppends.set(userId, [entry]);
+    }
+    if (webAppendFlushTimer == null) {
+        webAppendFlushTimer = setTimeout(() => { void flushWebAppends(); }, WEB_APPEND_FLUSH_MS);
     }
 }
 
@@ -94,17 +121,6 @@ export async function deleteUserLogs(userId: string) {
     } catch (e) {
         logger.error(`Failed to delete web logs for user ${userId}`, e);
     }
-}
-
-function logEntryDedupeKey(log: PresenceLogEntry): string {
-    return [
-        log.userId ?? "",
-        log.timestamp ?? 0,
-        log.type ?? "",
-        log.previousStatus ?? "",
-        log.currentStatus ?? "",
-        log.activitySummary ?? "",
-    ].join("|");
 }
 
 /** Merge + dedupe log arrays (newest first). */
@@ -176,7 +192,6 @@ export async function importPresenceLogsJson(raw: unknown): Promise<{
         throw new Error("No valid log entries found (need userId + timestamp)");
     }
 
-    const { addToWhitelist } = await import("./utils");
     const perUser: Record<string, number> = {};
     let entryCount = 0;
 
@@ -204,16 +219,17 @@ export async function importPresenceLogsJson(raw: unknown): Promise<{
 const lastOfflineStoreKey = () => "stalker-last-offline";
 const profileSnapshotsStoreKey = () => "stalker-profile-snapshots";
 const userConfigsStoreKey = () => "stalker-user-configs";
-const notificationOverridesKey = () => "stalker-notify-ids";
 export const lastOnlineTimestamps = new Map<string, number>();
 export const lastOfflineTimestamps = new Map<string, number>();
-export const offlineDurations = new Map<string, number>();
-export const onlineDurations = new Map<string, number>();
 export const recentCurrentUserMessages = new Map<string, number>();
 export const lastKnownUsers = new Map<string, ProfileSnapshot>();
 export const userConfigs = new Map<string, UserStalkerConfig>();
 export const lastKnownStatuses = new Map<string, string | null>();
 export const lastKnownActivities = new Map<string, any[]>();
+/** Computed (JSON-safe) activity snapshots per user — avoids re-deriving the previous snapshot on every presence emit. */
+export const lastKnownActivitySnapshots = new Map<string, any[]>();
+/** Custom-status fingerprint (text + emoji) per user — updated on every check so one change can't re-trigger forever. */
+export const lastKnownCustomStatusFingerprints = new Map<string, string>();
 export const activeDeviceTimings = new Map<string, Array<{ device: string; status: string; start: number; end?: number | null }>>();
 export const lastKnownClientStatuses = new Map<string, Record<string, string>>();
 /** Tracks users recently seen as pure "online" on mobile (for invisible heuristic) */
@@ -281,7 +297,25 @@ export function updateDeviceTimings(userId: string, currentStatus: string | null
         activeDeviceTimings.delete(userId);
     }
 
-    const result = JSON.parse(JSON.stringify(segments));
+    // Slim copy for the log entry — only the segments the UI actually reads:
+    // each device's latest segment (device badges) plus anything starting or
+    // ending at this event (timeline fallback, duration chips, platform filter).
+    // Previously every entry embedded the WHOLE session history, so entries
+    // (and the jsonl files) grew quadratically during long online sessions.
+    // Old entries with full arrays still render fine — readers only look at
+    // the latest segment per device and segments touching the entry timestamp.
+    const latestByDevice = new Map<string, (typeof segments)[number]>();
+    for (const segment of segments) {
+        const prev = latestByDevice.get(segment.device);
+        if (!prev || (segment.start ?? 0) >= (prev.start ?? 0)) {
+            latestByDevice.set(segment.device, segment);
+        }
+    }
+    const keep = new Set(latestByDevice.values());
+    for (const segment of segments) {
+        if (segment.start === timestamp || segment.end === timestamp) keep.add(segment);
+    }
+    const result = segments.filter(s => keep.has(s)).map(s => ({ ...s }));
 
     if (isUserOffline) {
         activeDeviceTimings.delete(userId);
@@ -291,10 +325,7 @@ export function updateDeviceTimings(userId: string, currentStatus: string | null
 }
 
 export const typingCooldowns = new Map<string, number>();
-export const pendingOnlineLogs = new Map<string, { timeout: ReturnType<typeof setTimeout>; entry: any; }>();
 export const pendingActivityLogs = new Map<string, { timeout: ReturnType<typeof setTimeout>; entry: any; }>();
-export const activityLogCooldowns = new Map<string, number>();
-export const notificationOverrideIds = new Set<string>();
 const DEFAULT_USER_CONFIG: Omit<UserStalkerConfig, "userId"> = {
     logPresenceChanges: true,
     logProfileChanges: true,
@@ -325,10 +356,30 @@ const DEFAULT_USER_CONFIG: Omit<UserStalkerConfig, "userId"> = {
 };
 export const presenceLogListeners = new Set<(logs: PresenceLogEntry[]) => void>();
 export let presenceLogs: PresenceLogEntry[] = [];
+/** Per-user view of presenceLogs (newest first). Kept in sync incrementally — cheap to read in render paths. */
+export const presenceLogsByUser = new Map<string, PresenceLogEntry[]>();
 
+function rebuildPresenceLogsByUser() {
+    presenceLogsByUser.clear();
+    for (const log of presenceLogs) {
+        let arr = presenceLogsByUser.get(log.userId);
+        if (!arr) {
+            arr = [];
+            presenceLogsByUser.set(log.userId, arr);
+        }
+        arr.push(log);
+    }
+}
+
+function notifyPresenceLogListeners() {
+    for (const listener of presenceLogListeners) listener(presenceLogs);
+}
+
+/** Replace the full log list (initial load, import, delete). Rebuilds the per-user index. */
 export function setPresenceLogs(next: PresenceLogEntry[]) {
     presenceLogs = next;
-    for (const listener of presenceLogListeners) listener(presenceLogs);
+    rebuildPresenceLogsByUser();
+    notifyPresenceLogListeners();
 }
 
 export function filterLogsByRetention(logs: PresenceLogEntry[], cutoffMs?: number) {
@@ -339,25 +390,37 @@ export function filterLogsByRetention(logs: PresenceLogEntry[], cutoffMs?: numbe
 
 export function addPresenceLog(entry: PresenceLogEntry & { activitySummary?: string; clientStatusSummary?: string; offlineDuration?: number; onlineDuration?: number; }) {
     const cutoffMs = getRetentionCutoffMs();
-    const updatedLogs = [entry, ...filterLogsByRetention(presenceLogs, cutoffMs)];
-    setPresenceLogs(updatedLogs);
 
-    const line = `${formatTimestamp(entry.timestamp)} | ${entry.username} (${entry.userId}) | ${entry.previousStatus ?? "unknown"} -> ${entry.currentStatus}`;
-    const parts = [line];
-    if (entry.offlineDuration) parts.push(`Offline: ${getDurationLabel(entry.offlineDuration)}`);
-    if (entry.onlineDuration) parts.push(`Online: ${getDurationLabel(entry.onlineDuration)}`);
-    if (entry.activitySummary) parts.push(`Activity: ${entry.activitySummary}`);
-    if (entry.clientStatusSummary) parts.push(`Clients: ${entry.clientStatusSummary}`);
-    if (entry.potentiallyInvisible) parts.push("⚠️ POTENTIALLY INVISIBLE (mobile online → offline, skipped idle)");
-
-    if (entry.platformChanges?.length) {
-        parts.push(
-            `Platforms: ${entry.platformChanges
-                .map(c => `${getPlatformLabel(c.device)} ${c.previousStatus}→${c.currentStatus}`)
-                .join(", ")}`
-        );
+    // Logs are newest-first, so the retention check is O(1): only re-filter
+    // when the oldest entry actually fell out of the window.
+    const oldest = presenceLogs[presenceLogs.length - 1];
+    if (cutoffMs && oldest && oldest.timestamp < cutoffMs) {
+        setPresenceLogs([entry, ...filterLogsByRetention(presenceLogs, cutoffMs)]);
+    } else {
+        presenceLogs = [entry, ...presenceLogs];
+        const userLogs = presenceLogsByUser.get(entry.userId);
+        presenceLogsByUser.set(entry.userId, userLogs ? [entry, ...userLogs] : [entry]);
+        notifyPresenceLogListeners();
     }
-    logger.info(parts.join(" | "));
+
+    if (isDebugEnabled()) {
+        const line = `${formatTimestamp(entry.timestamp)} | ${entry.username} (${entry.userId}) | ${entry.previousStatus ?? "unknown"} -> ${entry.currentStatus}`;
+        const parts = [line];
+        if (entry.offlineDuration) parts.push(`Offline: ${getDurationLabel(entry.offlineDuration)}`);
+        if (entry.onlineDuration) parts.push(`Online: ${getDurationLabel(entry.onlineDuration)}`);
+        if (entry.activitySummary) parts.push(`Activity: ${entry.activitySummary}`);
+        if (entry.clientStatusSummary) parts.push(`Clients: ${entry.clientStatusSummary}`);
+        if (entry.potentiallyInvisible) parts.push("⚠️ POTENTIALLY INVISIBLE (mobile online → offline, skipped idle)");
+
+        if (entry.platformChanges?.length) {
+            parts.push(
+                `Platforms: ${entry.platformChanges
+                    .map(c => `${getPlatformLabel(c.device)} ${c.previousStatus}→${c.currentStatus}`)
+                    .join(", ")}`
+            );
+        }
+        logger.info(parts.join(" | "));
+    }
     appendUserLog(entry.userId, entry, cutoffMs).catch(e => logger.error("Failed to save log entry", e));
 
     // Notify on overall status change OR per-platform flips (even when overall stays Online)
@@ -402,7 +465,7 @@ export function addPresenceLog(entry: PresenceLogEntry & { activitySummary?: str
                     try {
                         const user = UserStore.getUser(entry.userId);
                         if (user?.avatar) {
-                            icon = `https://cdn.discordapp.com/avatars/${entry.userId}/${user.avatar}.png?size=64`;
+                            icon = cdnAvatarUrl(entry.userId, user.avatar);
                         }
                     } catch { /* ignore */ }
 
@@ -418,7 +481,8 @@ export async function loadUserConfigs() {
         if (!saved) return;
         Object.entries(saved).forEach(([id, config]) => {
             if (config) {
-                userConfigs.set(id, config);
+                // Backfill any new default fields once at load time
+                userConfigs.set(id, { ...DEFAULT_USER_CONFIG, ...config, userId: id });
             }
         });
         logger.info(`Loaded ${userConfigs.size} user configs from storage`);
@@ -427,34 +491,45 @@ export async function loadUserConfigs() {
     }
 }
 
-export async function persistUserConfig(userId: string, config: UserStalkerConfig) {
-    userConfigs.set(userId, config);
+let userConfigPersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushUserConfigs() {
+    if (userConfigPersistTimer != null) {
+        clearTimeout(userConfigPersistTimer);
+        userConfigPersistTimer = null;
+    }
     DataStore.set(userConfigsStoreKey(), Object.fromEntries(userConfigs)).catch(e => {
-        logger.error("Failed to persist user config", e);
+        logger.error("Failed to persist user configs", e);
     });
 }
 
+/** Notified (sync) whenever a user config changes — lets open panels refresh derived state. */
+export const userConfigListeners = new Set<() => void>();
+
+export async function persistUserConfig(userId: string, config: UserStalkerConfig) {
+    userConfigs.set(userId, { ...DEFAULT_USER_CONFIG, ...config, userId });
+    for (const listener of userConfigListeners) {
+        try { listener(); } catch { /* listener errors must not break saving */ }
+    }
+    // Trailing debounce — the whole map is one DataStore blob and some UI
+    // paths (text inputs) call this per keystroke.
+    if (userConfigPersistTimer == null) {
+        userConfigPersistTimer = setTimeout(flushUserConfigs, 500);
+    }
+}
+
+/**
+ * Read-only accessor: never writes to DataStore (it is called from render
+ * paths and the presence hot path). Defaults are backfilled at load/persist
+ * time; an unknown user gets an in-memory default that is only persisted
+ * when the user actually changes a setting.
+ */
 export function getUserConfig(userId: string): UserStalkerConfig {
-    if (!userConfigs.has(userId)) {
-        const newConfig: UserStalkerConfig = {
-            userId,
-            ...DEFAULT_USER_CONFIG
-        };
-        userConfigs.set(userId, newConfig);
-        persistUserConfig(userId, newConfig);
-        return newConfig;
-    }
-    const existing = userConfigs.get(userId)!;
-    const merged: UserStalkerConfig = {
-        ...DEFAULT_USER_CONFIG,
-        ...existing,
-        userId
-    };
-    if (JSON.stringify(existing) !== JSON.stringify(merged)) {
-        userConfigs.set(userId, merged);
-        persistUserConfig(userId, merged);
-    }
-    return merged;
+    const existing = userConfigs.get(userId);
+    if (existing) return existing;
+    const fresh: UserStalkerConfig = { userId, ...DEFAULT_USER_CONFIG };
+    userConfigs.set(userId, fresh);
+    return fresh;
 }
 export async function loadLastOfflineTimestamps() {
     try {
@@ -491,11 +566,36 @@ export async function loadProfileSnapshots() {
     }
 }
 
-export async function persistProfileSnapshot(userId: string, snapshot: ProfileSnapshot) {
-    lastKnownUsers.set(userId, snapshot);
+let profileSnapshotPersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushProfileSnapshots() {
+    if (profileSnapshotPersistTimer != null) {
+        clearTimeout(profileSnapshotPersistTimer);
+        profileSnapshotPersistTimer = null;
+    }
     DataStore.set(profileSnapshotsStoreKey(), Object.fromEntries(lastKnownUsers)).catch(e => {
-        logger.error("Failed to persist profile snapshot", e);
+        logger.error("Failed to persist profile snapshots", e);
     });
+}
+
+function scheduleProfileSnapshotPersist() {
+    // Trailing debounce — every write serializes ALL users' snapshots into one
+    // DataStore blob, and USER_PROFILE_FETCH_SUCCESS fires on every profile open.
+    if (profileSnapshotPersistTimer == null) {
+        profileSnapshotPersistTimer = setTimeout(flushProfileSnapshots, 1000);
+    }
+}
+
+export async function persistProfileSnapshot(userId: string, snapshot: ProfileSnapshot) {
+    if (lastKnownUsers.get(userId) === snapshot) return;
+    lastKnownUsers.set(userId, snapshot);
+    scheduleProfileSnapshotPersist();
+}
+
+/** Remove a user's snapshot both in memory and on disk (untracking must survive reloads). */
+export async function removeProfileSnapshot(userId: string) {
+    if (!lastKnownUsers.delete(userId)) return;
+    scheduleProfileSnapshotPersist();
 }
 
 // ── Profile asset archive (avatars / banners beside logs) ─────────────
@@ -719,24 +819,47 @@ export async function resolveProfileEffectOverlayUrl(
     return enriched?.effectSrc || pickEffectOverlayUrl(enriched) || null;
 }
 
-/** @deprecated use resolveProfileEffectOverlayUrl — kept for callers expecting preview meta */
-export async function resolveProfileEffectDisplay(
-    userId: string,
-    effect: ProfileEffectData | string | null | undefined
-) {
-    const preview = resolveProfileEffectPreview(effect);
-    const overlayUrl = await resolveProfileEffectOverlayUrl(userId, effect);
-    return preview ? { ...preview, effectUrl: overlayUrl || preview.effectUrl } : null;
-}
-
 export async function clearProfileSnapshots() {
     lastKnownUsers.clear();
+    // Drop queued profile logs too — their before/after snapshots are now stale
+    for (const pending of pendingProfileLogs.values()) clearTimeout(pending.timeout);
+    pendingProfileLogs.clear();
     try {
         await DataStore.del(profileSnapshotsStoreKey());
         logger.info("Cleared all profile snapshots");
     } catch (e) {
         logger.error("Failed to clear profile snapshots", e);
     }
+}
+
+/**
+ * Clear all in-memory runtime state and pending timers.
+ * Called from stop() so a disable/re-enable cycle starts clean
+ * (persisted state is reloaded by start()).
+ */
+export function resetTrackerRuntimeState() {
+    // Flush debounced writes before dropping in-memory state
+    if (profileSnapshotPersistTimer != null) flushProfileSnapshots();
+    if (userConfigPersistTimer != null) flushUserConfigs();
+    void flushWebAppends();
+
+    for (const pending of pendingActivityLogs.values()) clearTimeout(pending.timeout);
+    pendingActivityLogs.clear();
+    for (const pending of pendingProfileLogs.values()) clearTimeout(pending.timeout);
+    pendingProfileLogs.clear();
+    lastKnownStatuses.clear();
+    lastKnownActivities.clear();
+    lastKnownActivitySnapshots.clear();
+    lastKnownCustomStatusFingerprints.clear();
+    lastKnownClientStatuses.clear();
+    lastKnownUsers.clear();
+    userConfigs.clear();
+    activeDeviceTimings.clear();
+    mobileOnlineCandidates.clear();
+    typingCooldowns.clear();
+    recentCurrentUserMessages.clear();
+    lastOnlineTimestamps.clear();
+    lastOfflineTimestamps.clear();
 }
 
 /** Normalize Discord activity emoji (custom status type 4). */
@@ -929,24 +1052,17 @@ export function mergeProfileSnapshots(prev: ProfileSnapshot | undefined, current
     if (!prev) return current;
 
     const merged: ProfileSnapshot = { ...prev };
-    const basicFields: (keyof ProfileSnapshot)[] = [
+    // undefined means "unknown in this payload" — only defined fields overwrite
+    const overwriteFields: (keyof ProfileSnapshot)[] = [
         "username", "avatar", "discriminator", "global_name",
         "avatarDecoration", "avatarDecorationData",
         "nameplate", "nameplateData",
         "profileEffect", "profileEffectData",
-    ];
-
-    for (const field of basicFields) {
-        if (current[field] !== undefined) {
-            merged[field] = current[field] as any;
-        }
-    }
-    const profileFields: (keyof ProfileSnapshot)[] = [
         "bio", "banner", "banner_color", "pronouns",
         "theme_colors", "emoji", "connected_accounts",
     ];
 
-    for (const field of profileFields) {
+    for (const field of overwriteFields) {
         if (current[field] !== undefined) {
             merged[field] = current[field] as any;
         }
@@ -1198,43 +1314,49 @@ export function queueProfileChangeLog(opts: {
 }
 export async function loadPresenceLogs() {
     try {
-        // Refresh desktop detection after native helpers are registered
-        isDesktop = !!getNativeHelper();
-
         const userIds = getWhitelistedIds();
-        const allLogs: PresenceLogEntry[] = [];
         const cutoffMs = getRetentionCutoffMs();
         const native = getNativeHelper();
 
         logger.info(`Loading presence logs for ${userIds.length} user(s); native=${!!native}`);
 
-        for (const userId of userIds) {
+        const perUser = await Promise.all(userIds.map(async userId => {
             try {
                 const userLogs = await readUserLogs(userId, cutoffMs);
                 if (userLogs.length) {
                     logger.info(`Loaded ${userLogs.length} log(s) for ${userId}`);
                 }
-                allLogs.push(...userLogs);
+                return userLogs;
             } catch (e) {
                 logger.error(`Failed to load logs for user ${userId}`, e);
+                return [] as PresenceLogEntry[];
             }
-        }
+        }));
+        const allLogs = perUser.flat();
         allLogs.sort((a, b) => b.timestamp - a.timestamp);
 
-        presenceLogs = allLogs;
-        setPresenceLogs(presenceLogs);
+        setPresenceLogs(allLogs);
         logger.info(`Loaded ${allLogs.length} presence logs total`);
-
-        const overrides = await DataStore.get(notificationOverridesKey()) as string[] | undefined;
-        if (Array.isArray(overrides)) {
-            notificationOverrideIds.clear();
-            overrides.forEach(id => notificationOverrideIds.add(id));
-        }
     } catch (e) {
         logger.error("Failed to load presence logs", e);
     }
 }
 
+
+/** Re-read one user's logs from disk and splice them into the in-memory store (delete flows). */
+export async function reloadUserPresenceLogs(userId: string) {
+    const cutoffMs = getRetentionCutoffMs();
+    let userLogs: PresenceLogEntry[] = [];
+    try {
+        userLogs = await readUserLogs(userId, cutoffMs);
+    } catch (e) {
+        logger.error(`Failed to reload logs for user ${userId}`, e);
+    }
+    const others = presenceLogs.filter(log => log.userId !== userId);
+    const merged = [...userLogs, ...others];
+    merged.sort((a, b) => b.timestamp - a.timestamp);
+    setPresenceLogs(merged);
+}
 
 export function getProfileChangeLabel(field: string): string {
     const labels: Record<string, string> = {

@@ -6,7 +6,7 @@
 import { React } from "@webpack/common";
 
 import type { AnimContinuousMode } from "../../settings";
-import { cn, prefersReducedMotion } from "./utils";
+import { cn, observeInView, prefersReducedMotion } from "./utils";
 
 export type TextShimmerProps = {
     children: string;
@@ -25,7 +25,22 @@ export function TextShimmer({
     mode = "subtle",
     as: Tag = "span",
 }: TextShimmerProps) {
-    if (prefersReducedMotion()) {
+    const reduced = prefersReducedMotion();
+    const ref = React.useRef<HTMLElement | null>(null);
+
+    // The shine runs an infinite background-position animation that repaints
+    // every frame — pause it whenever the label is scrolled out of view.
+    React.useEffect(() => {
+        const el = ref.current;
+        if (reduced || mode === "hover" || !el) return;
+        const shine = el.querySelector(".at-text-shimmer__shine") as HTMLElement | null;
+        if (!shine) return;
+        return observeInView(el, visible => {
+            shine.style.animationPlayState = visible ? "" : "paused";
+        });
+    }, [reduced, mode]);
+
+    if (reduced) {
         return (
             // @ts-expect-error polymorphic
             <Tag className={className}>{children}</Tag>
@@ -35,6 +50,7 @@ export function TextShimmer({
     return (
         // @ts-expect-error polymorphic
         <Tag
+            ref={ref as any}
             className={cn(
                 "at-text-shimmer",
                 mode === "hover" && "at-text-shimmer--hover-only",

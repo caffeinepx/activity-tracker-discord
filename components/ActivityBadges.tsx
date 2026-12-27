@@ -1,7 +1,12 @@
-
 import { findByPropsLazy } from "@webpack";
-import { ApplicationStore, Tooltip, useEffect, useState } from "@webpack/common";
+import { ApplicationStore, useEffect, useState } from "@webpack/common";
 
+import {
+    MorphingDialog,
+    MorphingDialogContainer,
+    MorphingDialogContent,
+    MorphingDialogTrigger,
+} from "../lib/motion-primitives";
 import { PresenceLogEntry } from "../types";
 import { formatTimestamp, getDurationLabel } from "../utils";
 
@@ -49,12 +54,59 @@ async function ensureApplication(appId: string): Promise<any | null> {
     return pending;
 }
 
+/**
+ * Stop-time lookups are O(n) walks over the user's whole history and used to
+ * run per badge, per row, per render. Cache per log-array identity (the array
+ * reference changes whenever that user's logs change, so stale hits are
+ * impossible and old caches are GC'd with their arrays).
+ */
+type StopTimeCache = { byKey: Map<string, number | null>; indexByTimestamp: Map<number, number> };
+const stopTimeCaches = new WeakMap<PresenceLogEntry[], StopTimeCache>();
+
+function activityStopFingerprint(act: any): string {
+    return [
+        act?.name ?? "",
+        act?.application_id ?? act?.applicationId ?? "",
+        act?.details ?? "",
+        act?.state ?? "",
+        act?.timestamps?.start ?? "",
+        act?.timestamps?.end ?? "",
+    ].join("|");
+}
+
 export function getActivityStopTimestamp(
     entry: PresenceLogEntry,
     act: any,
     allUserLogs: PresenceLogEntry[]
 ): number | null {
-    const idx = allUserLogs.findIndex(e => e.timestamp === entry.timestamp);
+    let cache = stopTimeCaches.get(allUserLogs);
+    if (!cache) {
+        const indexByTimestamp = new Map<number, number>();
+        // Keep the FIRST index per timestamp to match findIndex semantics
+        for (let i = 0; i < allUserLogs.length; i++) {
+            const ts = allUserLogs[i].timestamp;
+            if (!indexByTimestamp.has(ts)) indexByTimestamp.set(ts, i);
+        }
+        cache = { byKey: new Map(), indexByTimestamp };
+        stopTimeCaches.set(allUserLogs, cache);
+    }
+
+    const cacheKey = `${entry.timestamp}|${activityStopFingerprint(act)}`;
+    const cached = cache.byKey.get(cacheKey);
+    if (cached !== undefined) return cached;
+
+    const result = computeActivityStopTimestamp(entry, act, allUserLogs, cache.indexByTimestamp);
+    cache.byKey.set(cacheKey, result);
+    return result;
+}
+
+function computeActivityStopTimestamp(
+    entry: PresenceLogEntry,
+    act: any,
+    allUserLogs: PresenceLogEntry[],
+    indexByTimestamp: Map<number, number>
+): number | null {
+    const idx = indexByTimestamp.get(entry.timestamp) ?? -1;
     if (idx === -1) return null;
 
     for (let i = idx - 1; i >= 0; i--) {
@@ -302,20 +354,18 @@ function ActivityBadge({
     ].filter(Boolean).join(" ");
 
     return (
-        <Tooltip
-            key={badgeKey}
-            text={<ActivityTooltipBody activity={activity} stopTime={stopTime} startTime={startTime} />}
-            spacing={12}
-            tooltipClassName="stalker-activity-tooltip"
-        >
-            {(tooltipProps: any) => (
-                <span {...tooltipProps} className={classNames}>
-                    <ActivityIcon activity={activity} size={15} />
-                    <span className="stalker-activity-badge-label">{label}</span>
-                    {durationText && <span className="stalker-badge-duration">{durationText}</span>}
-                </span>
-            )}
-        </Tooltip>
+        <MorphingDialog key={badgeKey}>
+            <MorphingDialogTrigger className={classNames}>
+                <ActivityIcon activity={activity} size={15} />
+                <span className="stalker-activity-badge-label">{label}</span>
+                {durationText && <span className="stalker-badge-duration">{durationText}</span>}
+            </MorphingDialogTrigger>
+            <MorphingDialogContainer>
+                <MorphingDialogContent className="at-morph-dialog--activity">
+                    <ActivityTooltipBody activity={activity} stopTime={stopTime} startTime={startTime} />
+                </MorphingDialogContent>
+            </MorphingDialogContainer>
+        </MorphingDialog>
     );
 }
 
@@ -329,8 +379,8 @@ export function renderPresenceActivitySummary(entry: PresenceLogEntry, allUserLo
     const filteredActivities = activities.filter(act => act.name !== "Hang Status");
     if (filteredActivities.length === 0) return null;
     const seen = new Set<string>();
-    const uniqueActivities = filteredActivities.filter(act => {
-        const key = String((act.application_id ?? act.applicationId) || act.name || Math.random().toString());
+    const uniqueActivities = filteredActivities.filter((act, idx) => {
+        const key = String((act.application_id ?? act.applicationId) || act.name || `idx-${idx}`);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;

@@ -5,13 +5,14 @@ import { Text } from "./discordCompat";
 import type { ScreenshotRedactMode } from "../settings";
 import { PresenceLogEntry } from "../types";
 import {
+    displayNameOf,
     getDurationLabel,
     getPlatformLabel,
     getStatusLabel,
     redactDisplayName,
-    redactMask,
 } from "../utils";
 import { DeviceIcons } from "./Icons";
+import { IdentityName, UserAvatar } from "./Identity";
 
 const PLATFORMS = ["desktop", "mobile", "web", "embedded", "vr"] as const;
 type PlatformKey = (typeof PLATFORMS)[number];
@@ -76,7 +77,7 @@ export function buildPlatformTimeline(
 ): PlatformTimeline {
     const lastStatus = Object.fromEntries(PLATFORMS.map(d => [d, "offline"])) as Record<PlatformKey, string>;
     const openStart = Object.fromEntries(PLATFORMS.map(d => [d, null])) as Record<PlatformKey, number | null>;
-    const segments = Object.fromEntries(PLATFORMS.map(d => [d, []])) as PlatformTimeline;
+    const segments = Object.fromEntries(PLATFORMS.map(d => [d, [] as TimelineSegment[]])) as PlatformTimeline;
 
     const setStatus = (device: string, status: string, ts: number) => {
         if (!PLATFORMS.includes(device as PlatformKey)) return;
@@ -332,92 +333,6 @@ function TimelineRow({
     );
 }
 
-function RedactedTitle({
-    text,
-    screenshotMode,
-    redactMode,
-    className,
-}: {
-    text: string;
-    screenshotMode: boolean;
-    redactMode: ScreenshotRedactMode;
-    className?: string;
-}) {
-    if (!screenshotMode) {
-        return <span className={className}>{text}</span>;
-    }
-    if (redactMode === "redact") {
-        return <span className={className}>{text.startsWith("@") ? "@user" : "User"}</span>;
-    }
-    return (
-        <span
-            className={`${className ?? ""} stalker-ss-text stalker-ss-text--${redactMode}`.trim()}
-            aria-label="redacted"
-            title=""
-        >
-            {redactMask(text, text.startsWith("@"))}
-        </span>
-    );
-}
-
-function defaultDiscordAvatarUrl(userId?: string) {
-    let idx = 0;
-    try {
-        if (userId) idx = Number((BigInt(userId) >> 22n) % 6n);
-    } catch { /* ignore */ }
-    return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
-}
-
-/** Avatar for timeline/stats header — respects screenshot mode */
-function InsightsAvatar({
-    userId,
-    username,
-    screenshotMode,
-    redactMode,
-}: {
-    userId: string;
-    username?: string | null;
-    screenshotMode: boolean;
-    redactMode: ScreenshotRedactMode;
-}) {
-    const user = UserStore.getUser(userId);
-    const realUrl = user?.avatar
-        ? `https://cdn.discordapp.com/avatars/${userId}/${user.avatar}.png?size=64`
-        : null;
-
-    if (screenshotMode) {
-        if (redactMode === "redact") {
-            return (
-                <img
-                    src={defaultDiscordAvatarUrl(userId)}
-                    alt=""
-                    className="stalker-insights-avatar stalker-ss-avatar stalker-ss-avatar--redact"
-                />
-            );
-        }
-        if (redactMode === "blackout") {
-            return <div className="stalker-insights-avatar stalker-ss-avatar stalker-ss-avatar--blackout" aria-hidden />;
-        }
-        const src = realUrl || defaultDiscordAvatarUrl(userId);
-        return (
-            <img
-                src={src}
-                alt=""
-                className="stalker-insights-avatar stalker-ss-avatar stalker-ss-avatar--blur"
-            />
-        );
-    }
-
-    if (realUrl) {
-        return <img src={realUrl} alt="" className="stalker-insights-avatar" />;
-    }
-    return (
-        <div className="stalker-insights-avatar stalker-insights-avatar--fallback" aria-hidden>
-            {(username || "?").charAt(0).toUpperCase()}
-        </div>
-    );
-}
-
 export function ActivityInsightsPanel({
     userId,
     dayLogs,
@@ -523,15 +438,17 @@ export function ActivityInsightsPanel({
             <div className="stalker-insights-head">
                 <div className="stalker-insights-head__left">
                     <div className="stalker-insights-identity">
-                        <InsightsAvatar
+                        <UserAvatar
                             userId={activeUserId}
                             username={user?.username ?? rawDisplayName}
                             screenshotMode={screenshotMode}
                             redactMode={redactMode}
+                            sizeClass="stalker-insights-avatar"
+                            fallbackClass="stalker-insights-avatar stalker-insights-avatar--fallback"
                         />
                         <div className="stalker-insights-identity__text">
                             <Text variant="text-md/semibold" className="stalker-insights-title">
-                                <RedactedTitle
+                                <IdentityName
                                     text={displayName}
                                     screenshotMode={screenshotMode}
                                     redactMode={redactMode}
@@ -556,11 +473,7 @@ export function ActivityInsightsPanel({
                         >
                             {candidates.map((id, i) => {
                                 const u = UserStore.getUser(id);
-                                const raw =
-                                    (u as any)?.globalName
-                                    || (u as any)?.global_name
-                                    || u?.username
-                                    || id;
+                                const raw = displayNameOf(u, id);
                                 // Select options can't blur — always use opaque placeholder in screenshot mode
                                 const name = screenshotMode
                                     ? (redactMode === "redact" ? "User" : `User ${i + 1}`)

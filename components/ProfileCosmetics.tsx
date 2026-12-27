@@ -1,4 +1,3 @@
-
 import { UserStore, useState } from "@webpack/common";
 
 import { lastKnownUsers } from "../store";
@@ -193,12 +192,4 @@ export function CosmeticsUserIsland({
             </div>
         </div>
     );
-}
-
-/**
- * @deprecated ProfileCard now renders nameplate/deco/effect inline.
- * Kept as a no-op export so older imports don't break.
- */
-export function SnapshotCosmeticsExtras(_props: { snapshot: ProfileSnapshot; userId?: string; }) {
-    return null;
 }

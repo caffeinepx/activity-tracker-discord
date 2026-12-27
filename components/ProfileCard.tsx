@@ -1,10 +1,18 @@
-
 import { classes } from "@utils/misc";
 import { findByCodeLazy, findByPropsLazy, findCssClassesLazy } from "@webpack";
-import { Parser, Tooltip, useEffect, useMemo, useState } from "@webpack/common";
+import { Parser, useEffect, useMemo, useState } from "@webpack/common";
 
 import { getEffectiveAnimConfig } from "../lib/anim-config";
-import { BorderTrail, SpotlightBorder } from "../lib/motion-primitives";
+import {
+    BorderTrail,
+    CursorFollow,
+    MorphingDialog,
+    MorphingDialogContainer,
+    MorphingDialogContent,
+    MorphingDialogTrigger,
+    SpotlightBorder,
+    useMorphingDialog,
+} from "../lib/motion-primitives";
 import {
     cdnProfileAssetUrl,
     getProfileChangeLabel,
@@ -399,16 +407,16 @@ export function ProfileCard({
                 </div>
                 </ChangedTrail>
 
+            </div>
+
+            <div
+                className="stalker-profile-card__body"
+                style={hexes ? { background: `linear-gradient(180deg, ${hexes[0]}cc 0%, ${hexes[1]}ee 100%)` } : undefined}
+            >
                 {showCustomStatus && (
                     <div
                         className="stalker-profile-card__custom-status-bubble"
                         style={isChanged("customStatus") ? { outline: "2px solid var(--at-brand, var(--brand-experiment, #5865f2))" } : undefined}
-                        title={
-                            [
-                                snapshot.customStatusEmoji?.name ? `:${snapshot.customStatusEmoji.name}:` : "",
-                                snapshot.customStatus || "",
-                            ].filter(Boolean).join(" ") || "None"
-                        }
                     >
                         {snapshot.customStatusEmoji?.id ? (
                             <img
@@ -429,12 +437,6 @@ export function ProfileCard({
                                 : null}
                     </div>
                 )}
-            </div>
-
-            <div
-                className="stalker-profile-card__body"
-                style={hexes ? { background: `linear-gradient(180deg, ${hexes[0]}cc 0%, ${hexes[1]}ee 100%)` } : undefined}
-            >
                 <ChangedTrail active={isChanged("nameplate") || isChanged("profile_effect") || isChanged("theme_colors")}>
                 <div
                     className={[
@@ -634,6 +636,17 @@ function ProfileChangeTooltip({ profileChanges, userId }: { profileChanges: Prof
     );
 }
 
+function ProfileExpandCursor() {
+    const { open } = useMorphingDialog();
+    return (
+        <CursorFollow
+            variant="plus"
+            label="Expand details"
+            enabled={!open}
+        />
+    );
+}
+
 export function renderProfileChangeBadges(entry: PresenceLogEntry) {
     const profileChanges = (entry as any).profileChanges as ProfileChanges | undefined;
     if (!profileChanges || !profileChanges.changedFields?.length) {
@@ -654,20 +667,20 @@ export function renderProfileChangeBadges(entry: PresenceLogEntry) {
     }
 
     return (
-        <Tooltip
-            text={<ProfileChangeTooltip profileChanges={profileChanges} userId={entry.userId} />}
-            spacing={12}
-            tooltipClassName="stalker-profile-tooltip"
-        >
-            {(tooltipProps: any) => (
-                <div {...tooltipProps} className="stalker-profile-badges">
-                    {profileChanges.changedFields.map((field, idx) => (
-                        <span key={idx} className="stalker-status-badge stalker-status-badge--profile">
-                            {getProfileChangeLabel(field)} Updated
-                        </span>
-                    ))}
-                </div>
-            )}
-        </Tooltip>
+        <MorphingDialog>
+            <MorphingDialogTrigger className="stalker-profile-badges">
+                <ProfileExpandCursor />
+                {profileChanges.changedFields.map((field, idx) => (
+                    <span key={idx} className="stalker-status-badge stalker-status-badge--profile">
+                        {getProfileChangeLabel(field)} Updated
+                    </span>
+                ))}
+            </MorphingDialogTrigger>
+            <MorphingDialogContainer>
+                <MorphingDialogContent className="at-morph-dialog--profile">
+                    <ProfileChangeTooltip profileChanges={profileChanges} userId={entry.userId} />
+                </MorphingDialogContent>
+            </MorphingDialogContainer>
+        </MorphingDialog>
     );
 }

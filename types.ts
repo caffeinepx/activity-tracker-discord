@@ -1,6 +1,3 @@
-
-
-
 export type PresenceStatus = "online" | "idle" | "dnd" | "offline" | "invisible" | string;
 
 /** Equipped avatar decoration (Discord shop collectible). */

@@ -16,26 +16,6 @@
     color: var(--interactive-icon-hover, var(--icon-subtle, var(--icon-default)));
 }
 
-.stalker-dom-btn {
-    position: fixed;
-    right: 16px;
-    bottom: 56px;
-    width: 40px;
-    height: 40px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--background-floating);
-    color: var(--text-normal);
-    border-radius: 8px;
-    z-index: 9999999;
-    cursor: pointer;
-}
-
-.stalker-dom-btn svg {
-    width: 20px;
-    height: 20px;
-}
 
 /* ── Shared icon button ─────────────────────────────────────────── */
 
@@ -70,24 +50,24 @@
 }
 
 .stalker-ss-toggle--on {
-    color: #fff !important;
-    background: rgba(88, 101, 242, 0.85) !important;
+    color: var(--white-500, #fff) !important;
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 85%, transparent) !important;
     border-radius: 8px;
 }
 
 .stalker-ss-toggle--on:hover {
-    background: rgba(88, 101, 242, 1) !important;
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 100%, transparent) !important;
 }
 
 .stalker-insights-toggle--on {
-    background: rgba(88, 101, 242, 0.22) !important;
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 22%, transparent) !important;
     color: #c9cdfb !important;
     border-radius: 8px;
 }
 
 .stalker-insights-toggle--on:hover {
-    background: rgba(88, 101, 242, 0.35) !important;
-    color: #fff !important;
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 35%, transparent) !important;
+    color: var(--white-500, #fff) !important;
 }
 
 /* ── Day timeline & stats (insights) ─────────────────────────────── */
@@ -186,7 +166,7 @@
     justify-content: center;
     font-weight: 700;
     font-size: 16px;
-    color: #fff;
+    color: var(--white-500, #fff);
     background: var(--brand-500, #5865f2);
 }
 
@@ -199,12 +179,12 @@
 }
 
 .stalker-insights-title {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
     line-height: 1.2;
 }
 
 .stalker-insights-sub {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
     font-size: 12px;
 }
 
@@ -216,7 +196,7 @@
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(0, 0, 0, 0.3);
-    color: #f2f3f5;
+    color: var(--header-primary, #f2f3f5);
     font-size: 12px;
     font-weight: 600;
 }
@@ -233,7 +213,7 @@
 .stalker-insights-tab {
     border: none;
     background: transparent;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
     font-size: 12px;
     font-weight: 600;
     padding: 5px 12px;
@@ -242,12 +222,12 @@
 }
 
 .stalker-insights-tab:hover {
-    color: #f2f3f5;
+    color: var(--header-primary, #f2f3f5);
 }
 
 .stalker-insights-tab--active {
-    background: rgba(88, 101, 242, 0.35);
-    color: #fff;
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 35%, transparent);
+    color: var(--white-500, #fff);
 }
 
 .stalker-insights-empty {
@@ -258,7 +238,7 @@
     text-align: center;
     gap: 6px;
     padding: 28px 16px;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
 }
 
 .stalker-insights-empty--inline {
@@ -268,7 +248,7 @@
 }
 
 .stalker-insights-empty__hint {
-    color: #949ba4 !important;
+    color: var(--text-muted, #949ba4) !important;
     max-width: 360px;
 }
 
@@ -295,13 +275,13 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #949ba4;
+    color: var(--text-muted, #949ba4);
 }
 
 .stalker-timeline-toolbar__pct {
     font-size: 12px;
     font-weight: 700;
-    color: #dbdee1;
+    color: var(--text-normal, #dbdee1);
     min-width: 40px;
     font-variant-numeric: tabular-nums;
 }
@@ -323,8 +303,8 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: #5865f2;
-    border: 2px solid #fff;
+    background: var(--brand-500, #5865f2);
+    border: 2px solid var(--white-500, #fff);
     cursor: pointer;
 }
 
@@ -332,8 +312,8 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: #5865f2;
-    border: 2px solid #fff;
+    background: var(--brand-500, #5865f2);
+    border: 2px solid var(--white-500, #fff);
     cursor: pointer;
 }
 
@@ -343,7 +323,7 @@
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(0, 0, 0, 0.25);
-    color: #f2f3f5;
+    color: var(--header-primary, #f2f3f5);
     font-size: 16px;
     font-weight: 700;
     line-height: 1;
@@ -355,7 +335,7 @@
 }
 
 .stalker-timeline-zoom-btn:hover:not(:disabled) {
-    background: rgba(88, 101, 242, 0.35);
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 35%, transparent);
 }
 
 .stalker-timeline-zoom-btn:disabled {
@@ -374,7 +354,7 @@
 }
 
 .stalker-timeline-zoom-reset:hover {
-    color: #fff;
+    color: var(--white-500, #fff);
     text-decoration: underline;
 }
 
@@ -384,7 +364,7 @@
     flex-wrap: wrap;
     font-size: 11px;
     font-weight: 600;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
 }
 
 .stalker-timeline-legend span {
@@ -470,7 +450,7 @@
     flex-shrink: 0;
     font-size: 10px;
     font-weight: 600;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
     text-align: left;
     padding-left: 2px;
     box-sizing: border-box;
@@ -495,7 +475,7 @@
     gap: 8px;
     font-size: 12px;
     font-weight: 600;
-    color: #dbdee1;
+    color: var(--text-normal, #dbdee1);
     padding: 0 10px 0 12px;
     box-sizing: border-box;
     position: sticky;
@@ -509,7 +489,7 @@
     display: inline-flex;
     width: 16px;
     height: 16px;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
 }
 
 .stalker-timeline-row__icon svg {
@@ -541,7 +521,7 @@
 }
 
 .stalker-timeline-hint {
-    color: #949ba4 !important;
+    color: var(--text-muted, #949ba4) !important;
     font-size: 11px;
     flex-shrink: 0;
     padding: 0 2px;
@@ -558,7 +538,7 @@
 }
 
 .stalker-stats-section-title {
-    color: #dbdee1 !important;
+    color: var(--text-normal, #dbdee1) !important;
     font-size: 12px;
     font-weight: 700;
     margin-top: 2px;
@@ -599,7 +579,7 @@
 .stalker-stat-card__value {
     font-size: 14px;
     font-weight: 700;
-    color: #f2f3f5;
+    color: var(--header-primary, #f2f3f5);
     letter-spacing: -0.02em;
     white-space: nowrap;
     overflow: hidden;
@@ -609,14 +589,14 @@
 .stalker-stat-card__label {
     font-size: 10px;
     font-weight: 600;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
 
 .stalker-stat-card__hint {
     font-size: 9px;
-    color: #949ba4;
+    color: var(--text-muted, #949ba4);
     margin-top: 1px;
     line-height: 1.25;
 }
@@ -640,7 +620,7 @@
 .stalker-stats-plat-card__name {
     font-size: 12px;
     font-weight: 700;
-    color: #f2f3f5;
+    color: var(--header-primary, #f2f3f5);
 }
 
 .stalker-stats-plat-card__vals {
@@ -652,7 +632,7 @@
 .stalker-stats-plat-card__v {
     font-size: 12px;
     font-weight: 600;
-    color: #dbdee1;
+    color: var(--text-normal, #dbdee1);
 }
 
 .stalker-stats-plat-card__v em {
@@ -665,123 +645,19 @@
     opacity: 0.85;
 }
 
-.stalker-stats-plat-card__v--online em { color: #23a559; }
-.stalker-stats-plat-card__v--idle em { color: #f0b232; }
-.stalker-stats-plat-card__v--dnd em { color: #f23f43; }
+.stalker-stats-plat-card__v--online em { color: var(--green-360, #23a559); }
+.stalker-stats-plat-card__v--idle em { color: var(--yellow-300, #f0b232); }
+.stalker-stats-plat-card__v--dnd em { color: var(--red-400, #f23f43); }
 
 .stalker-stats-span {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
     font-size: 11px;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
     padding: 2px 0 4px;
 }
 
-/* ── Simplified presence log rows ────────────────────────────────── */
-
-.stalker-presence-simple {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.stalker-presence-change {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 8px;
-}
-
-.stalker-presence-change__plat {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-    font-weight: 700;
-    color: #f2f3f5;
-    min-width: 64px;
-}
-
-.stalker-presence-change__plat svg {
-    width: 14px;
-    height: 14px;
-    color: #b5bac1;
-}
-
-.stalker-presence-change__dur {
-    font-size: 11px;
-    font-weight: 500;
-    color: #949ba4;
-}
-
-.stalker-status-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1.4;
-}
-
-.stalker-status-pill--online {
-    background: rgba(35, 165, 89, 0.18);
-    color: #23a559;
-}
-
-.stalker-status-pill--idle {
-    background: rgba(240, 178, 50, 0.18);
-    color: #f0b232;
-}
-
-.stalker-status-pill--dnd {
-    background: rgba(242, 63, 67, 0.16);
-    color: #f23f43;
-}
-
-.stalker-status-pill--offline,
-.stalker-status-pill--invisible,
-.stalker-status-pill--unknown {
-    background: rgba(128, 132, 142, 0.18);
-    color: #a3a6aa;
-}
-
-.stalker-presence-now {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-}
-
-.stalker-presence-now__label {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #949ba4;
-}
-
-.stalker-presence-now__chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    background: rgba(255, 255, 255, 0.04);
-    color: #dbdee1;
-}
-
-.stalker-presence-now__chip svg {
-    width: 12px;
-    height: 12px;
-}
-
-.stalker-presence-now__chip--online { color: #23a559; }
-.stalker-presence-now__chip--idle { color: #f0b232; }
-.stalker-presence-now__chip--dnd { color: #f23f43; }
 
 .stalker-ss-mode-wrap {
     position: relative;
@@ -796,7 +672,7 @@
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     background: var(--background-secondary, #2b2d31);
-    color: #f2f3f5;
+    color: var(--header-primary, #f2f3f5);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -838,7 +714,7 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #dbdee1;
+    color: var(--text-normal, #dbdee1);
     cursor: pointer;
     text-align: left;
 }
@@ -848,8 +724,8 @@
 }
 
 .stalker-ss-mode-item--active {
-    background: rgba(88, 101, 242, 0.2);
-    color: #fff;
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 20%, transparent);
+    color: var(--white-500, #fff);
 }
 
 .stalker-ss-mode-item__label {
@@ -859,7 +735,7 @@
 
 .stalker-ss-mode-item__hint {
     font-size: 11px;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
 }
 
 .stalker-ss-mode-item--active .stalker-ss-mode-item__hint {
@@ -942,7 +818,7 @@
 
 /* History modal only — do NOT apply to settings (shared class broke settings before) */
 .stalker-history-root {
-    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
+    --at-brand: var(--brand-500, #5865f2);
     width: 980px !important;
     max-width: 980px !important;
     height: 700px !important;
@@ -998,7 +874,7 @@
 
 /* Outer shared backdrop — dark mica / acrylic stage behind islands */
 .stalker-islands-shell {
-    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
+    --at-brand: var(--brand-500, #5865f2);
     --at-bg-tertiary: var(--background-base-lowest, var(--background-tertiary, #1e1f22));
     display: flex !important;
     flex-direction: column !important;
@@ -1139,7 +1015,7 @@
 }
 
 .stalker-settings-section__title {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
     text-transform: uppercase;
     letter-spacing: 0.4px;
     font-size: 11px !important;
@@ -1148,7 +1024,7 @@
 .stalker-settings-section__note,
 .stalker-settings-hint,
 .stalker-settings-muted {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
 }
 
 .stalker-settings-card {
@@ -1184,7 +1060,7 @@
 }
 
 .stalker-settings-subpanel__label {
-    color: #dbdee1 !important;
+    color: var(--text-normal, #dbdee1) !important;
     text-transform: uppercase;
     letter-spacing: 0.3px;
     font-size: 10px !important;
@@ -1202,9 +1078,9 @@
     gap: 6px;
     padding: 6px 10px;
     border-radius: 999px;
-    border: 1px solid #3f4147;
-    background: #2b2d31;
-    color: #dbdee1 !important;
+    border: 1px solid var(--background-modifier-accent, #3f4147);
+    background: var(--background-secondary, #2b2d31);
+    color: var(--text-normal, #dbdee1) !important;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -1216,16 +1092,16 @@
 }
 
 .stalker-settings-chip--on {
-    border-color: rgba(88, 101, 242, 0.55);
-    background: rgba(88, 101, 242, 0.18);
-    color: #f2f3f5 !important;
+    border-color: color-mix(in srgb, var(--brand-500, #5865f2) 55%, transparent);
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 18%, transparent);
+    color: var(--header-primary, #f2f3f5) !important;
 }
 
 .stalker-settings-chip__box {
     width: 14px;
     height: 14px;
     border-radius: 4px;
-    border: 1.5px solid #80848e;
+    border: 1.5px solid var(--primary-400, #80848e);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1235,7 +1111,7 @@
 .stalker-settings-chip__box--on {
     background: var(--brand-experiment, #5865f2);
     border-color: var(--brand-experiment, #5865f2);
-    color: #fff;
+    color: var(--white-500, #fff);
 }
 
 .stalker-settings-chip__label {
@@ -1253,7 +1129,7 @@
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    color: #dbdee1;
+    color: var(--text-normal, #dbdee1);
 }
 
 .stalker-settings-servers {
@@ -1282,9 +1158,9 @@
     gap: 6px;
     padding: 5px 8px 5px 6px;
     border-radius: 999px;
-    background: #2b2d31;
-    border: 1px solid #3f4147;
-    color: #f2f3f5;
+    background: var(--background-secondary, #2b2d31);
+    border: 1px solid var(--background-modifier-accent, #3f4147);
+    color: var(--header-primary, #f2f3f5);
     font-size: 12px;
     font-weight: 600;
 }
@@ -1298,7 +1174,7 @@
 .stalker-settings-server-chip button {
     border: none;
     background: transparent;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
     cursor: pointer;
     font-size: 16px;
     line-height: 1;
@@ -1306,7 +1182,7 @@
 }
 
 .stalker-settings-server-chip button:hover {
-    color: #f23f43;
+    color: var(--red-400, #f23f43);
 }
 
 .stalker-settings-inline {
@@ -1378,12 +1254,12 @@
 }
 
 .stalker-modal-title {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
     line-height: 1.2;
 }
 
 .stalker-modal-subtitle {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
 }
 
 .stalker-modal-head-actions {
@@ -1478,7 +1354,7 @@
     border: none;
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.06);
-    color: #dbdee1;
+    color: var(--text-normal, #dbdee1);
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
@@ -1486,13 +1362,13 @@
 
 .stalker-user-filter__action:hover {
     background: color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 28%, transparent);
-    color: #fff;
+    color: var(--white-500, #fff);
 }
 
 .stalker-user-filter__empty {
     padding: 10px;
     font-size: 12px;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
     text-align: center;
 }
 
@@ -1505,7 +1381,7 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #dbdee1;
+    color: var(--text-normal, #dbdee1);
     cursor: pointer;
     text-align: left;
 }
@@ -1533,9 +1409,9 @@
 }
 
 .stalker-user-filter__check--on {
-    background: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2)));
-    border-color: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2)));
-    color: #fff;
+    background: var(--at-brand, var(--brand-500, #5865f2));
+    border-color: var(--at-brand, var(--brand-500, #5865f2));
+    color: var(--white-500, #fff);
 }
 
 .stalker-user-filter__avatar {
@@ -1556,7 +1432,7 @@
 .stalker-user-filter__name {
     font-size: 13px;
     font-weight: 600;
-    color: #f2f3f5;
+    color: var(--header-primary, #f2f3f5);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1564,40 +1440,12 @@
 
 .stalker-user-filter__tag {
     font-size: 11px;
-    color: #b5bac1;
+    color: var(--header-secondary, #b5bac1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.stalker-modal-timestamp {
-    cursor: unset;
-    height: unset;
-    color: var(--text-normal);
-}
-
-.stalker-modal-entry {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 16px;
-    background: var(--background-secondary);
-    border: 1px solid var(--background-tertiary);
-}
-
-.stalker-modal-entry .stalker-username {
-    color: var(--text-normal);
-    font-weight: 600;
-}
-
-.stalker-modal-entry .stalker-arrow {
-    color: var(--text-normal);
-}
-
-.stalker-export-btn {
-    margin-left: 12px;
-}
 
 /* ── Sidebar (inside sidebar island) ────────────────────────────── */
 
@@ -1618,19 +1466,10 @@
     height: 44px;
 }
 
-.stalker-sidebar-user__info {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 1px;
-    min-width: 0;
-    width: 100%;
-}
 
 .stalker-sidebar-user__name,
 .stalker-sidebar-user__name * {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1639,7 +1478,7 @@
 
 .stalker-sidebar-user__tag,
 .stalker-sidebar-user__tag * {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1698,7 +1537,7 @@
     position: relative;
     width: 100%;
     height: 52px;
-    background: #1e1f22;
+    background: var(--background-tertiary, #1e1f22);
     flex-shrink: 0;
 }
 
@@ -1885,53 +1724,6 @@
     transform-origin: top center;
 }
 
-.stalker-profile-card__effect-shimmer {
-    position: absolute;
-    inset: 0;
-    background: color-mix(in srgb, var(--stalker-theme-primary, #5865f2) 20%, transparent);
-}
-
-.stalker-profile-card__effect-badge {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 100%;
-    padding: 4px 10px 4px 4px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.3;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.stalker-profile-card__effect-badge-thumb {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.08);
-}
-
-.stalker-profile-card__effect-badge-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-}
-
-.stalker-profile-card__effect-badge--changed {
-    outline: 2px solid var(--at-brand, var(--brand-experiment, #5865f2));
-}
-
-.stalker-profile-card__effect-badge--none {
-    opacity: 0.7;
-    font-style: italic;
-    padding-left: 10px;
-}
 
 /* Nameplate behind display name + username (sidebar-style) */
 .stalker-profile-card__nameplate {
@@ -1976,9 +1768,6 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
-.stalker-profile-card__cosmetics {
-    display: none;
-}
 
 .stalker-sidebar-nav {
     display: flex;
@@ -2017,7 +1806,7 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #dbdee1 !important;
+    color: var(--text-normal, #dbdee1) !important;
     cursor: pointer;
     text-align: left;
     transition: background 0.12s ease, color 0.12s ease;
@@ -2026,12 +1815,12 @@
 
 .stalker-sidebar-item:hover {
     background: var(--background-modifier-hover);
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
 }
 
 .stalker-sidebar-item--active {
-    background: var(--background-modifier-selected, rgba(88, 101, 242, 0.15));
-    color: #fff !important;
+    background: var(--background-modifier-selected, color-mix(in srgb, var(--brand-500, #5865f2) 15%, transparent));
+    color: var(--white-500, #fff) !important;
 }
 
 .stalker-sidebar-item--active .stalker-sidebar-item__icon {
@@ -2045,7 +1834,7 @@
     width: 20px;
     height: 20px;
     flex-shrink: 0;
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
     opacity: 1;
 }
 
@@ -2071,7 +1860,7 @@
 
 .stalker-sidebar-item__desc {
     font-size: 11px;
-    color: #949ba4 !important;
+    color: var(--text-muted, #949ba4) !important;
     line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
@@ -2079,7 +1868,7 @@
 }
 
 .stalker-sidebar-item--active .stalker-sidebar-item__desc {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
 }
 
 .stalker-sidebar-item__count {
@@ -2092,19 +1881,19 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: #3f4147 !important;
-    color: #dbdee1 !important;
+    background: var(--background-modifier-accent, #3f4147) !important;
+    color: var(--text-normal, #dbdee1) !important;
     flex-shrink: 0;
 }
 
 .stalker-sidebar-item__count--has {
-    background: rgba(88, 101, 242, 0.28) !important;
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 28%, transparent) !important;
     color: #c9cdfb !important;
 }
 
 .stalker-sidebar-item--active .stalker-sidebar-item__count--has {
     background: var(--brand-experiment, #5865f2) !important;
-    color: #fff !important;
+    color: var(--white-500, #fff) !important;
 }
 
 .stalker-sidebar-actions {
@@ -2273,6 +2062,26 @@
     padding-right: 4px;
 }
 
+/* "Show more" pager at the bottom of a capped day list */
+.stalker-log-list__more {
+    flex: 0 0 auto;
+    margin: 4px 0 2px;
+    padding: 8px 12px;
+    border: 1px solid var(--background-modifier-accent, #4e5058);
+    border-radius: 8px;
+    background: var(--background-secondary, #2b2d31);
+    color: var(--text-normal, #dbdee1);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.stalker-log-list__more:hover {
+    background: var(--background-modifier-hover, #393c41);
+    border-color: var(--at-brand, var(--brand-500, #5865f2));
+}
+
 .stalker-log-entry {
     position: relative;
     isolation: isolate;
@@ -2288,7 +2097,7 @@
 }
 
 .stalker-log-entry:hover {
-    border-color: rgba(88, 101, 242, 0.35);
+    border-color: color-mix(in srgb, var(--brand-500, #5865f2) 35%, transparent);
     transform: translateY(-1px);
 }
 
@@ -2329,7 +2138,7 @@
     font-weight: 700;
     font-size: 14px;
     background: transparent;
-    color: #fff;
+    color: var(--white-500, #fff);
 }
 
 .stalker-log-entry__header {
@@ -2368,7 +2177,7 @@
     letter-spacing: 0.2px;
     text-transform: uppercase;
     background: rgba(242, 63, 67, 0.3);
-    color: #fff !important;
+    color: var(--white-500, #fff) !important;
     border: 1px solid rgba(255, 255, 255, 0.12);
     cursor: help;
     white-space: nowrap;
@@ -2388,7 +2197,7 @@
     border-radius: 8px;
     background: rgba(242, 63, 66, 0.12);
     border: 1px solid rgba(242, 63, 66, 0.35);
-    color: #f23f43;
+    color: var(--red-400, #f23f43);
     font-size: 12px;
     font-weight: 600;
     line-height: 1.35;
@@ -2402,7 +2211,7 @@
 }
 
 .stalker-invisible-banner__text {
-    color: #f23f43;
+    color: var(--red-400, #f23f43);
 }
 
 .stalker-invisible-banner__hint {
@@ -2414,7 +2223,7 @@
 }
 
 .stalker-log-entry__header-name {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2422,7 +2231,7 @@
 
 .stalker-log-entry__header-name,
 .stalker-log-entry__header-name * {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
 }
 
 .stalker-log-entry__statuses {
@@ -2463,7 +2272,7 @@
 
 .stalker-meta-chip--online {
     background: rgba(35, 165, 89, 0.15);
-    color: #23a559;
+    color: var(--green-360, #23a559);
 }
 
 .stalker-meta-chip--offline {
@@ -2473,12 +2282,12 @@
 
 .stalker-meta-chip--idle {
     background: rgba(240, 178, 50, 0.18);
-    color: #f0b232;
+    color: var(--yellow-300, #f0b232);
 }
 
 .stalker-meta-chip--dnd {
     background: rgba(242, 63, 67, 0.15);
-    color: #f23f43;
+    color: var(--red-400, #f23f43);
 }
 
 .stalker-meta-chip--ongoing {
@@ -2509,7 +2318,7 @@
     justify-content: center;
     gap: 4px;
     border: 1px solid transparent;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .stalker-status-badge--online {
@@ -2555,20 +2364,20 @@
 
 .stalker-status-badge--spotify {
     background: transparent;
-    color: #ffffff !important;
+    color: var(--white-500, #fff) !important;
     border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .stalker-status-badge--ytmusic {
     background: transparent;
-    color: #ffffff !important;
+    color: var(--white-500, #fff) !important;
     border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .stalker-status-badge--profile {
     background: var(--at-brand) !important;
     border-color: var(--at-brand) !important;
-    color: #fff !important;
+    color: var(--white-500, #fff) !important;
 }
 
 .stalker-badge-duration {
@@ -2781,17 +2590,17 @@
 }
 
 .stalker-empty-state__text {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
     opacity: 1 !important;
 }
 
 .stalker-empty-state__hint {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
     opacity: 1 !important;
 }
 
 .stalker-empty-state__icon {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
     opacity: 1;
 }
 
@@ -2825,7 +2634,7 @@
     align-items: center;
     justify-content: center;
     background: var(--background-accent, #5865f2);
-    color: #fff;
+    color: var(--white-500, #fff);
     font-size: 11px;
     font-weight: 700;
 }
@@ -2835,7 +2644,7 @@
     flex-direction: column;
     min-width: 0;
     flex: 1;
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
 }
 
 .stalker-message-context__meta *,
@@ -2845,7 +2654,7 @@
 }
 
 .theme-dark .stalker-message-context__meta {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
 }
 
 .stalker-message-context__jump {
@@ -2866,7 +2675,7 @@
     overflow-wrap: anywhere;
     word-break: break-word;
     white-space: pre-wrap;
-    color: #dbdee1 !important;
+    color: var(--text-normal, #dbdee1) !important;
     line-height: 1.45;
     min-width: 0;
 }
@@ -2885,7 +2694,7 @@
 
 .stalker-message-content,
 .stalker-message-content * {
-    color: #dbdee1 !important;
+    color: var(--text-normal, #dbdee1) !important;
     max-width: 100%;
     box-sizing: border-box;
 }
@@ -2914,7 +2723,7 @@
     justify-content: center;
     border-radius: 4px;
     background: transparent;
-    color: #fff !important;
+    color: var(--white-500, #fff) !important;
     font-weight: 800;
     line-height: 1;
 }
@@ -3010,21 +2819,6 @@
     margin-top: 2px;
 }
 
-/* ── Controls / forms ───────────────────────────────────────────── */
-
-.stalker-controls {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-
-.stalker-controls__section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 220px;
-}
 
 .stalker-number-input {
     padding: 8px 12px;
@@ -3042,25 +2836,6 @@
     border-color: var(--brand-500);
 }
 
-.stalker-filter-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--background-tertiary);
-    border-radius: 8px;
-    padding: 8px 12px;
-    margin-bottom: 12px;
-}
-
-.stalker-notify-toggle {
-    margin: 8px 0 4px 0;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--background-tertiary);
-}
 
 /* ── Profile comparison cards ───────────────────────────────────── */
 
@@ -3072,12 +2847,6 @@
     justify-content: flex-end;
 }
 
-.stalker-profile-tooltip {
-    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
-    max-width: none !important;
-    overflow: visible !important;
-    padding: 16px 12px !important;
-}
 
 .stalker-profile-comparison {
     display: flex;
@@ -3130,7 +2899,7 @@
 .stalker-profile-card__banner-section {
     position: relative;
     height: 120px;
-    background: #1e1f22;
+    background: var(--background-tertiary, #1e1f22);
     /* visible so the avatar hanging below the banner isn't clipped */
     overflow: visible;
     /* no z-index — lets avatar-container join the card stacking context above effects */
@@ -3151,37 +2920,39 @@
 .stalker-profile-card__banner-color {
     width: 100%;
     height: 100%;
-    background: #1e1f22;
+    background: var(--background-tertiary, #1e1f22);
 }
 
-.stalker-profile-card__banner-default {
-    width: 100%;
-    height: 100%;
-    background: #1e1f22;
-}
 
 .stalker-profile-card__custom-status-bubble {
-    position: absolute;
-    bottom: -12px;
-    left: 100px;
+    position: relative;
+    left: auto;
+    bottom: auto;
+    margin: -18px 0 8px 96px;
     background-color: #111214;
-    color: #ffffff;
+    color: var(--white-500, #fff);
     padding: 6px 12px;
     border-radius: 8px;
-    max-width: 200px;
+    max-width: calc(100% - 112px);
+    width: fit-content;
     font-size: 14px;
     z-index: 6;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: inline-flex;
-    align-items: center;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    height: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
     gap: 6px;
+    line-height: 1.35;
 }
 
 .stalker-profile-card__custom-status-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
+    word-break: break-word;
     min-width: 0;
 }
 
@@ -3256,11 +3027,6 @@
     overflow: visible;
 }
 
-.stalker-profile-card__user-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
 
 .stalker-profile-card__display-name {
     font-size: 18px;
@@ -3284,22 +3050,6 @@
     line-height: 1.3;
 }
 
-.stalker-profile-card__badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 4px;
-}
-
-.stalker-profile-card__badge {
-    width: 22px;
-    height: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    cursor: help;
-}
 
 .stalker-profile-card__divider {
     height: 1px;
@@ -3321,17 +3071,15 @@
     letter-spacing: 0.5px;
 }
 
-.stalker-profile-card__section-content {
-    font-size: 14px;
-    color: var(--text-normal);
-    line-height: 1.4;
-}
 
 .stalker-profile-card__bio {
     font-size: 14px;
     color: var(--text-normal);
     line-height: 1.5;
     word-break: break-word;
+    overflow: visible;
+    max-height: none;
+    text-overflow: unset;
 }
 
 /* Discord markup wrapper inside About Me */
@@ -3439,52 +3187,6 @@
     color: var(--header-secondary, #b5bac1);
 }
 
-.stalker-profile-card__mutual-stack {
-    display: flex;
-    align-items: center;
-    padding-left: 4px;
-}
-
-.stalker-profile-card__mutual-stack-item {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: 2px solid var(--background-secondary, #2b2d31);
-    overflow: hidden;
-    margin-left: -8px;
-    background: var(--background-tertiary, #1e1f22);
-    flex-shrink: 0;
-}
-
-.stalker-profile-card__mutual-stack-item:first-child {
-    margin-left: 0;
-}
-
-.stalker-profile-card__mutual-stack-item img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.stalker-profile-card__mutual-stack-fallback {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    font-weight: 700;
-    background: #5865f2;
-    color: #fff;
-}
-
-.stalker-profile-card__mutual-stack-more {
-    margin-left: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted, #949ba4);
-}
 
 .stalker-profile-card__mutual-chips {
     display: flex;
@@ -3494,9 +3196,10 @@
 
 .stalker-profile-card__mutual-chip {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
-    max-width: 140px;
+    max-width: 100%;
+    height: auto;
     padding: 3px 8px 3px 3px;
     border-radius: 999px;
     background: var(--background-tertiary, #1e1f22);
@@ -3518,16 +3221,18 @@
     justify-content: center;
     font-size: 11px;
     font-weight: 700;
-    background: #5865f2;
-    color: #fff;
+    background: var(--brand-500, #5865f2);
+    color: var(--white-500, #fff);
 }
 
 .stalker-profile-card__mutual-chip-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
+    word-break: break-word;
     font-size: 12px;
     font-weight: 600;
+    line-height: 1.3;
 }
 
 .stalker-profile-card__mutual-more,
@@ -3557,33 +3262,6 @@
     justify-content: center;
 }
 
-.stalker-profile-card__connection-name {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-normal);
-}
-
-.stalker-profile-card__note-title {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--header-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.stalker-profile-card__note-content {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.stalker-profile-card__note-line {
-    font-size: 13px;
-    color: var(--text-muted);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
 
 /* ── Server selector ────────────────────────────────────────────── */
 
@@ -3618,7 +3296,7 @@
     border: 1px solid var(--background-tertiary);
     border-radius: 14px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .stalker-server-item:hover {
@@ -3701,10 +3379,6 @@
     text-align: right;
 }
 
-.stalker-overview-text {
-    color: var(--text-normal);
-    font-size: 14px;
-}
 
 .stalker-overview-platforms {
     padding: 10px 12px;
@@ -3733,7 +3407,7 @@
     font-size: 13px;
     font-weight: 600;
     background: var(--brand-experiment, #5865f2);
-    color: #fff;
+    color: var(--white-500, #fff);
     transition: background 0.15s ease, transform 0.1s ease;
 }
 
@@ -3750,24 +3424,6 @@
     height: 16px;
 }
 
-.stalker-overview-secondary-btn {
-    flex: 0 0 auto;
-    padding: 8px 10px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    background: var(--background-modifier-accent);
-    color: var(--interactive-normal);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s ease;
-}
-
-.stalker-overview-secondary-btn:hover {
-    background: var(--background-modifier-hover);
-    color: var(--interactive-hover);
-}
 
 /* ── Theme fixes (force light-on-dark text/icons in tracker UI) ─── */
 
@@ -3777,12 +3433,9 @@
 .theme-dark .stalker-activity-meta strong,
 .theme-dark .stalker-profile-comparison__arrow,
 .theme-dark .stalker-profile-card__display-name,
-.theme-dark .stalker-profile-card__connection-name,
-.theme-dark .stalker-modal-entry .stalker-username,
 .theme-dark .stalker-log-entry__header-name,
 .theme-dark .stalker-log-entry__header-name *,
 .theme-dark .stalker-overview-stat-value,
-.theme-dark .stalker-overview-text,
 .theme-dark .stalker-number-input,
 .theme-dark .stalker-overview-card-header,
 .theme-dark .stalker-sidebar-item,
@@ -3795,7 +3448,7 @@
 .theme-dark .stalker-day-nav__label,
 .theme-dark .stalker-message-context__meta,
 .theme-dark .stalker-platform-chip {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
 }
 
 .theme-dark .stalker-profile-card__username-tag,
@@ -3808,12 +3461,12 @@
 .theme-dark .stalker-log-entry__time,
 .theme-dark .stalker-sidebar-user__tag,
 .theme-dark .stalker-main-toolbar__desc {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
 }
 
 .theme-dark .stalker-modal-head button,
 .theme-dark .stalker-icon-btn {
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
 }
 
 .theme-dark .stalker-history-root button svg,
@@ -3826,7 +3479,7 @@
 }
 
 .theme-dark .stalker-sidebar-item__icon {
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
 }
 
 .theme-dark .stalker-sidebar-item--active .stalker-sidebar-item__icon {
@@ -3917,7 +3570,7 @@
     position: absolute;
     z-index: 0;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2))) 32%, var(--background-tertiary, #1e1f22));
+    background: color-mix(in srgb, var(--at-brand, var(--brand-500, #5865f2)) 32%, var(--background-tertiary, #1e1f22));
     pointer-events: none;
     box-sizing: border-box;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-brand, var(--brand-experiment, #5865f2)) 35%, transparent);
@@ -3950,8 +3603,7 @@
 
 /* ongoing chip trail styles below */
 
-.stalker-meta-chip__text,
-.stalker-meta-chip__ongoing {
+.stalker-meta-chip__text{
     position: relative;
     z-index: 1;
 }
@@ -4165,10 +3817,6 @@
     overflow: hidden;
 }
 
-.stalker-insights-carousel {
-    flex: 1 1 auto;
-    min-height: 0;
-}
 
 /* Log card border trail (ongoing presence) */
 
@@ -4223,7 +3871,7 @@
 .stalker-profile-comparison {
     position: relative;
     isolation: isolate;
-    overflow: hidden;
+    overflow: visible;
 }
 
 
@@ -4258,7 +3906,6 @@
 }
 
 
-
 /* Ongoing chip border trail (around the chip, not the card) */
 .stalker-meta-chip--trail {
     position: relative;
@@ -4270,16 +3917,16 @@
 
 .stalker-meta-chip--trail.at-text-shimmer,
 .stalker-meta-chip--online.stalker-meta-chip--trail {
-    --at-trail-color: #23a559;
-    outline-color: #23a559;
+    --at-trail-color: var(--green-360, #23a559);
+    outline-color: var(--green-360, #23a559);
 }
 .stalker-meta-chip--idle.stalker-meta-chip--trail {
-    --at-trail-color: #f0b232;
-    outline-color: #f0b232;
+    --at-trail-color: var(--yellow-300, #f0b232);
+    outline-color: var(--yellow-300, #f0b232);
 }
 .stalker-meta-chip--dnd.stalker-meta-chip--trail {
-    --at-trail-color: #f23f43;
-    outline-color: #f23f43;
+    --at-trail-color: var(--red-400, #f23f43);
+    outline-color: var(--red-400, #f23f43);
 }
 
 .stalker-meta-chip--trail .at-border-trail {
@@ -4288,7 +3935,6 @@
 }
 
 .stalker-meta-chip--trail .stalker-meta-chip__text,
-.stalker-meta-chip--trail .stalker-meta-chip__ongoing,
 .stalker-meta-chip--trail .at-text-shimmer {
     position: relative;
     z-index: 1;
@@ -4322,12 +3968,12 @@
     opacity: 1;
 }
 
-.stalker-log-entry--hover-online { --at-card-hover: #23a559; }
-.stalker-log-entry--hover-idle { --at-card-hover: #f0b232; }
-.stalker-log-entry--hover-dnd { --at-card-hover: #f23f43; }
+.stalker-log-entry--hover-online { --at-card-hover: var(--green-360, #23a559); }
+.stalker-log-entry--hover-idle { --at-card-hover: var(--yellow-300, #f0b232); }
+.stalker-log-entry--hover-dnd { --at-card-hover: var(--red-400, #f23f43); }
 .stalker-log-entry--hover-offline,
-.stalker-log-entry--hover-invisible { --at-card-hover: #80848e; }
-.stalker-log-entry--hover-brand { --at-card-hover: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2))); }
+.stalker-log-entry--hover-invisible { --at-card-hover: var(--primary-400, #80848e); }
+.stalker-log-entry--hover-brand { --at-card-hover: var(--at-brand, var(--brand-500, #5865f2)); }
 
 /* Settings accordion (max-height measured in JS) */
 .at-accordion {
@@ -4392,13 +4038,13 @@
 }
 
 .stalker-settings-chip__box--on {
-    background: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2)));
-    border-color: var(--at-brand, var(--brand-500, var(--brand-experiment, #5865f2)));
+    background: var(--at-brand, var(--brand-500, #5865f2));
+    border-color: var(--at-brand, var(--brand-500, #5865f2));
 }
 
 /* Theme settings shell with brand tokens (same as tracker islands) */
 .stalker-settings-root {
-    --at-brand: var(--brand-500, var(--brand-experiment, var(--brand, #5865f2)));
+    --at-brand: var(--brand-500, #5865f2);
 }
 
 .stalker-settings-card {
@@ -4431,8 +4077,7 @@
         display: none !important;
     }
 
-    .stalker-timeline-seg--morph,
-    .stalker-timeline-inner--zoom {
+    .stalker-timeline-seg--morph{
         animation: none !important;
         transition: none !important;
     }
@@ -4440,4 +4085,223 @@
     .stalker-log-entry:hover {
         transform: none;
     }
+}
+
+/* ── Animated Tabs (header actions) ─────────────────────────────── */
+
+.stalker-head-tabs-host {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.at-tabs {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.at-tabs__pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    border-radius: 8px;
+    background: var(--background-modifier-hover, rgba(255, 255, 255, 0.08));
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.at-tabs__item {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+}
+
+.stalker-head-tabs .stalker-icon-btn:hover {
+    background: transparent;
+}
+
+.stalker-head-tabs .stalker-insights-toggle--on,
+.stalker-head-tabs .stalker-ss-toggle--on {
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 85%, transparent) !important;
+}
+
+.stalker-head-tabs .stalker-insights-toggle--on {
+    background: color-mix(in srgb, var(--brand-500, #5865f2) 22%, transparent) !important;
+}
+
+/* ── Cursor with image / plus (spring follow) ───────────────────── */
+
+.at-cursor-anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.at-cursor-follow {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 1000002;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    will-change: transform;
+}
+
+.at-cursor-follow__img {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    object-fit: cover;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+    display: block;
+}
+
+.at-cursor-follow--plus .at-cursor-follow__img {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+}
+
+.at-cursor-follow__label {
+    background: #111214;
+    color: var(--white-500, #fff);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 7px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Morphing dialog ────────────────────────────────────────────── */
+
+.at-morph-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1000000;
+}
+
+.at-morph-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.at-morph-shell {
+    position: fixed;
+    z-index: 1;
+    box-sizing: border-box;
+    overflow: hidden;
+    scrollbar-width: none;
+    border-radius: 16px;
+    background: var(--background-floating, #111214);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    color: var(--text-normal, #dbdee1);
+}
+
+.at-morph-shell::-webkit-scrollbar,
+.at-morph-dialog__body::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+}
+
+.at-morph-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.45);
+    color: var(--white-500, #fff);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.at-morph-dialog__body {
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(980px, calc(100vw - 48px));
+    min-width: 0;
+    overflow: visible;
+    scrollbar-width: none;
+}
+
+.at-morph-dialog {
+    box-sizing: border-box;
+}
+
+.at-morph-trigger {
+    cursor: pointer;
+}
+
+.at-morph-dialog--activity .stalker-activity-tooltip-body {
+    max-width: min(560px, calc(100vw - 80px));
+    width: max-content;
+    background: transparent;
+    border: none;
+    padding: 18px 36px 16px 16px;
+}
+
+.at-morph-dialog--activity .stalker-activity-details,
+.at-morph-dialog--activity .stalker-activity-state,
+.at-morph-dialog--activity .stalker-activity-party,
+.at-morph-dialog--activity .stalker-activity-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    max-width: 420px;
+    word-break: break-word;
+}
+
+.at-morph-dialog--profile .stalker-profile-comparison {
+    width: max-content;
+    max-width: min(960px, calc(100vw - 64px));
+    padding: 28px 16px 16px;
+    background: transparent;
+    border: none;
+    flex-wrap: wrap;
+}
+
+.at-morph-dialog--profile .stalker-profile-card {
+    width: auto;
+    min-width: 340px;
+    max-width: min(520px, calc(100vw - 80px));
+    height: auto;
+}
+
+.at-morph-dialog--profile .stalker-profile-card__bio,
+.at-morph-dialog--profile .stalker-profile-card__bio-md {
+    overflow: visible !important;
+    max-height: none !important;
+    -webkit-line-clamp: unset !important;
+    text-overflow: unset !important;
+    white-space: pre-wrap;
+}
+
+.at-morph-dialog--profile .stalker-profile-card__custom-status-bubble,
+.at-morph-dialog--profile .stalker-profile-card__custom-status-text,
+.at-morph-dialog--profile .stalker-profile-card__mutual-chip,
+.at-morph-dialog--profile .stalker-profile-card__mutual-chip-name {
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
 }

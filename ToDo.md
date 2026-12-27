@@ -29,6 +29,13 @@
 - Profile frames (logging + preview + sidebar) — revisit later if Discord payloads stabilize
 - Calendar icon next to [Today/other dates area] and easier picking of dates with a calendar like UI in Main tracker UI
   <img width="352" height="138" alt="image" src="https://github.com/user-attachments/assets/3625e603-b422-4e5e-8ffa-604c37c50dc3" />
-- Optimization
+- ✅ ~~Optimization~~ (perf-cleanup branch, 2026-11-04 — presence listener, log slimming, UI memoization + row cap, motion-primitives tuning, dead code/CSS removal)
 - okey my head is empty now
+
+## Leftovers from the optimization pass (small, non-urgent):
+- Fold the remaining partially-duplicated CSS blocks (the old "curated motion" tail overrides) — needs visual before/after checks per batch
+- Screenshot-blur mode still paints 2 blur layers per row — try collapsing to 1 (visual check)
+- `extractProfileCosmetics` (~200 lines) could split into per-cosmetic helpers
+- Inline SVGs in HistoryModal/UserSettings could move into Icons.tsx
+- DeviceBadges has two near-identical render branches that could unify
 

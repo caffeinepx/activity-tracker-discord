@@ -1,10 +1,9 @@
-
-
 import { DATA_DIR } from "@main/utils/constants";
 import { IpcMainInvokeEvent, shell } from "electron";
 import { appendFile, mkdir, readFile, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
 
+import { logEntryDedupeKey } from "../logKey";
 import { PresenceLogEntry } from "../types";
 
 const LOG_DIR_NAMES = ["ActivityTrackerLogs", "StalkerLogs"] as const;
@@ -59,8 +58,14 @@ function siblingDataRoots(): string[] {
     }
 }
 
+/** Cached directory list — log dirs don't move mid-session, and every read
+ *  (including per-row asset lookups) was re-statting ~8 paths before this. */
+let readableLogDirsCache: string[] | null = null;
+
 /** All directories that may contain `{userId}.jsonl` — primary + legacy + sibling clients. */
 async function getReadableLogDirs(): Promise<string[]> {
+    if (readableLogDirsCache) return readableLogDirsCache;
+
     const dirs: string[] = [];
     const seen = new Set<string>();
 
@@ -92,18 +97,8 @@ async function getReadableLogDirs(): Promise<string[]> {
         dirs.unshift(primary);
     }
 
+    readableLogDirsCache = dirs;
     return dirs;
-}
-
-function entryDedupeKey(log: PresenceLogEntry): string {
-    return [
-        log.userId ?? "",
-        log.timestamp ?? 0,
-        log.type ?? "",
-        log.previousStatus ?? "",
-        log.currentStatus ?? "",
-        log.activitySummary ?? "",
-    ].join("|");
 }
 
 async function readLogsFromFile(filePath: string): Promise<PresenceLogEntry[]> {
@@ -182,7 +177,7 @@ export async function readLogs(
             if (cutoffMs && typeof log.timestamp === "number" && log.timestamp < cutoffMs) {
                 continue;
             }
-            const key = entryDedupeKey(log);
+            const key = logEntryDedupeKey(log);
             if (!byKey.has(key)) byKey.set(key, log);
         }
     }
@@ -203,11 +198,6 @@ export async function deleteLogs(_event: IpcMainInvokeEvent, userId: string) {
     }
 }
 
-/** Optional: list which dirs were scanned (for debug / Open Logs UX). */
-export async function listLogDirs(_event: IpcMainInvokeEvent): Promise<string[]> {
-    return getReadableLogDirs();
-}
-
 /**
  * Intentional full write after a merge/import.
  * Reads existing history from all known dirs, merges with `entries`, writes once
@@ -223,7 +213,7 @@ export async function writeMergedLogs(
     const byKey = new Map<string, PresenceLogEntry>();
     for (const log of [...(entries ?? []), ...existing]) {
         if (!log || typeof log.timestamp !== "number") continue;
-        const key = entryDedupeKey(log);
+        const key = logEntryDedupeKey(log);
         if (!byKey.has(key)) byKey.set(key, log);
     }
     const merged = Array.from(byKey.values());
@@ -343,16 +333,6 @@ export async function readProfileAsset(
     }
 }
 
-export async function hasProfileAsset(
-    _event: IpcMainInvokeEvent,
-    userId: string,
-    kind: ProfileAssetKind,
-    hash: string
-): Promise<boolean> {
-    if (!userId || !hash) return false;
-    return !!(await findExistingAssetPath(userId, kind, hash));
-}
-
 // ── Arbitrary URL assets (profile effects from collectibles-shop / assets/content) ──
 
 function urlAssetFileName(kind: string, id: string): string {
@@ -450,14 +430,4 @@ export async function readUrlAsset(
         console.error("readUrlAsset failed", userId, kind, id, e);
         return null;
     }
-}
-
-export async function hasUrlAsset(
-    _event: IpcMainInvokeEvent,
-    userId: string,
-    kind: string,
-    id: string
-): Promise<boolean> {
-    if (!userId || !kind || !id) return false;
-    return !!(await findExistingUrlAssetPath(userId, kind, id));
 }
