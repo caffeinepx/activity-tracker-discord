@@ -1,4 +1,18 @@
-# Activity Tracker (Discord)
+<div align="center">
+
+<img src="icon.png" width="120" alt="Activity Tracker icon">
+
+# Activity Tracker
+
+**Presence, profile, and message history for selected Discord users.**
+
+<a href="LICENSE"><img alt="GPL-3.0 license" src="https://img.shields.io/github/license/caffeinepx/activity-tracker-discord"></a>
+<img alt="Discord" src="https://img.shields.io/badge/platform-Discord-5865F2?logo=discord&logoColor=white">
+<img alt="Vencord" src="https://img.shields.io/badge/Vencord-plugin-ED4245">
+<img alt="Equicord" src="https://img.shields.io/badge/Equicord-plugin-3BA55D">
+<img alt="TypeScript" src="https://img.shields.io/badge/built%20with-TypeScript-3178C6?logo=typescript&logoColor=white">
+
+</div>
 
 A Vencord / Equicord plugin that logs presence, activity, profile changes, and messages for selected users.
 
